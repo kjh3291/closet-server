@@ -1,0 +1,11 @@
+{
+  "_comment": "의복 목록 (담당: 서종혁). id는 앱 이미지 파일명과 같다: res/drawable/clothes/<id>.png. slot: OUTER/TOP/BOTTOM/ACC, style: CASUAL/MINIMAL/STREET/SPORTY, bands: B1~B6",
+  "items": [
+    { "id": "coat_basic_01",   "name": "기본 코트",   "slot": "OUTER",  "style": "MINIMAL", "bands": ["B3", "B4"], "is_default": true },
+    { "id": "knit_basic_01",   "name": "기본 니트",   "slot": "TOP",    "style": "CASUAL",  "bands": ["B1", "B2", "B3"], "is_default": true },
+    { "id": "pants_slacks_01", "name": "슬랙스",      "slot": "BOTTOM", "style": "MINIMAL", "bands": ["B2", "B3", "B4", "B5"], "is_default": true },
+    { "id": "scarf_gray_01",   "name": "회색 목도리", "slot": "ACC",    "style": "CASUAL",  "bands": ["B1", "B2", "B3"], "is_default": true },
+    { "id": "coat_wool_01",    "name": "울 코트",     "slot": "OUTER",  "style": "MINIMAL", "bands": ["B3", "B4"], "is_default": false },
+    { "id": "padding_short_01","name": "숏패딩",      "slot": "OUTER",  "style": "STREET",  "bands": ["B1", "B2"], "is_default": false }
+  ]
+}

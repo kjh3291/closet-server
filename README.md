@@ -1,29 +1,36 @@
 # closet-server
 
-API 서버 + 관리자 웹 (Next.js, TypeScript, Supabase, Vercel 배포)
-기존 `closet-server`와 `closet-admin`을 하나로 합친 레포입니다.
+캠퍼스 옷장 API 서버 + 관리자 웹 (Next.js·TypeScript, Supabase, Vercel 배포)
+API 명세 기준: [`closet-project/api/openapi.yaml`](https://github.com/kjh3291/closet-project/blob/main/api/openapi.yaml)
 
 ## 구조와 담당
 | 경로 | 내용 | 담당 |
 |---|---|---|
 | `src/app/v1/` | 사용자·관리자 API (Route Handler) | 박성호 |
-| `src/app/admin/` | 센서·사용자·쿠폰·통계 관리자 화면 | 김재하 |
-| `src/recommend/` | 기온 구간 추천, 체감 보정 | 서종혁 |
+| `src/app/internal/jobs/` | 정기 작업 입구 (동기화 1분, 쿠폰 만료 매일) | 박성호 |
+| `src/app/admin/` | 관리자 화면 M1~M5 (로그인, 센서, 사용자·포인트, 쿠폰 품목, 통계) | 김재하 |
+| `src/recommend/` | 구간 판정, 체감 보정, 의복 선택 (순수 함수) | 서종혁 |
 | `src/sync/` | 연구실 서버 조회, 전처리 | 서종혁 |
-| `src/lib/` | 인증, DB 연결, 공통 처리 | 박성호 |
-| `supabase/` | DB 마이그레이션·초기 데이터 | 박성호 |
+| `src/lib/` | 인증, DB 연결, 공통 에러 | 박성호 |
+| `data/clothes.json` | 의복 ID·스타일·구간 (앱 이미지 파일명과 같음) | 서종혁 |
+| `supabase/migrations/` | 테이블, DB 함수 (`fn_save_collection`, `fn_feedback`, `fn_redeem`) | 박성호 |
+| `supabase/seed.sql` | 센서 34곳, 의복, 쿠폰 품목, 테스트 계정 | 박성호 |
+| `tests/` | 추천·검증·중복 적립 테스트 | 박성호·서종혁 |
 
-## 규칙
-- API 명세는 `closet-project/api/openapi.yaml`이 기준. 구현이 바뀌면 명세부터 수정
-- 관리자 화면(`/admin`)과 관리자 API(`/v1/admin/*`) **양쪽 모두** 권한 검사
-- 서비스에서 실제 실행되는 추천·전처리 코드는 이 레포에만 둔다
-- `.env*` 파일은 커밋 금지, 필요한 키 이름은 `.env.example`에 기록
+## 지켜야 할 것
+- 관리자 화면(`/admin`)과 관리자 API(`/v1/admin/*`) **양쪽 모두** 권한 검사. 화면도 관리자 API를 거쳐 데이터를 읽는다
+- 포인트·수량처럼 두 번 처리되면 안 되는 일은 DB 함수 하나로 만들고 API는 `rpc`로 한 번 부른다
+- DB는 `supabase/migrations/`의 SQL로만 바꾼다
+- `/internal/jobs/*`는 `X-Job-Secret` 헤더가 맞아야 실행
+- 시간은 UTC로 저장, 하루 한도는 한국 시간 기준
+- 비밀키는 커밋 금지. 키 이름만 `.env.example`에
 
 ## 시작하기
 ```bash
-# 이 폴더에서 Next.js 초기화 (기존 파일 유지)
-npx create-next-app@latest . --ts --app --src-dir --eslint
+npx create-next-app@latest . --ts --app --src-dir --eslint   # 기존 파일 유지
+cp .env.example .env.local
 ```
 
-## 브랜치 전략
-`main`(배포) ← `develop`(통합) ← `feature/<기능명>`
+## 협업 규칙
+[closet-project/CONTRIBUTING.md](https://github.com/kjh3291/closet-project/blob/main/CONTRIBUTING.md)를 따른다.
+`main`은 항상 배포 가능, 작업은 `feat/이슈번호-설명` 브랜치 → PR(리뷰 1명, Squash).
