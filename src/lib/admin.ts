@@ -1,31 +1,41 @@
-// 관리자 인증: Supabase Auth 로그인 JWT → 서명 확인 → app_metadata.role === "admin".
+// 관리자 인증: Supabase Auth 로그인 JWT → Auth 서버에 사용자 조회(getUser) → app_metadata.role === "admin".
 // user_metadata는 사용자가 스스로 바꿀 수 있으므로 절대 보지 않는다.
 
 import { bearerToken } from "./auth";
 import { db } from "./db";
 import { ApiError } from "./errors";
 
-/** 확인된 JWT에서 필요한 부분만 */
+/** Auth 서버가 확인해 준 사용자 정보에서 필요한 부분만 */
 export type VerifiedClaims = {
   email?: string | null;
   app_metadata?: Record<string, unknown> | null;
 };
 
-/** JWT를 확인해 클레임을 돌려준다. 잘못된·만료된 토큰이면 null. 테스트에서는 가짜로 바꿔 넣는다 */
+/** JWT로 사용자를 확인해 돌려준다. 잘못된·만료된 토큰이면 null, 확인 자체가 안 되면 ApiError INTERNAL. 테스트에서는 가짜로 바꿔 넣는다 */
 export type AdminVerifier = (jwt: string) => Promise<VerifiedClaims | null>;
 
 /**
- * 기본 확인기: supabase-js auth.getClaims(jwt).
- * 비대칭 서명 키면 JWKS로 서버 안에서 확인하고, 대칭 키 프로젝트면 Auth 서버에 물어본다.
- * 주의: 클레임은 토큰 발급 시점의 app_metadata다. 관리자 권한을 빼도 토큰 만료(기본 1시간)까지는 남는다.
+ * 기본 확인기: supabase-js auth.getUser(jwt).
+ * 토큰 안의 클레임을 믿지 않고 매번 Auth 서버에 현재 사용자 정보를 묻는다.
+ * 그래서 관리자 역할을 빼거나 로그아웃시키면 토큰 만료(기본 1시간)를 기다리지 않고 바로 막힌다.
+ * 대가: 관리자 요청마다 Auth 서버 왕복이 한 번 더 생긴다(관리자 화면만 쓰므로 감수한다).
+ * 역할은 user.app_metadata.role, 이메일은 user.email만 본다. user_metadata는 보지 않는다.
  */
 export const supabaseVerifier: AdminVerifier = async (jwt) => {
-  const { data, error } = await db().auth.getClaims(jwt);
-  if (error || !data) return null;
-  const claims = data.claims;
+  const { data, error } = await db().auth.getUser(jwt);
+  if (error) {
+    // 4xx(잘못된·만료된 토큰, 지워진 사용자, 끝난 세션)만 401로 본다.
+    // Auth 서버 장애·통신 오류까지 401로 바꾸면 관리자 화면이 로그인 화면으로 튕기므로 500으로 돌려준다
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number" && status >= 400 && status < 500) return null;
+    console.error("[requireAdmin] Auth 서버 확인 실패", error);
+    throw new ApiError("INTERNAL");
+  }
+  if (!data.user) return null;
+  const user = data.user;
   return {
-    email: typeof claims.email === "string" ? claims.email : null,
-    app_metadata: (claims.app_metadata as Record<string, unknown> | undefined) ?? null,
+    email: typeof user.email === "string" ? user.email : null,
+    app_metadata: (user.app_metadata as Record<string, unknown> | undefined) ?? null,
   };
 };
 

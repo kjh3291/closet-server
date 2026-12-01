@@ -586,9 +586,10 @@ begin
     if not has_function_privilege('service_role', f, 'execute') then bad := bad || ' service_role-missing:' || f; end if;
   end loop;
   perform pg_temp.ok('grants_only_service_role', bad = '', bad);
-  -- 함수 6개 + 설정 1개 말고 새 public 함수가 없다 (init의 보조 함수 2개 포함 9개)
+  -- 함수 6개 + 설정 1개 + C1 저장 함수 1개(20261202000100_sync_readings.sql) 말고 새 public 함수가 없다
+  -- (init의 보조 함수 2개 포함 10개). fn_save_lab_readings의 권한은 sync_readings_test.sql에서 본다
   perform pg_temp.ok('function_count',
-    (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') = 9);
+    (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') = 10);
   -- 모든 fn_ 함수가 security invoker이고 search_path=''
   perform pg_temp.ok('functions_invoker_empty_search_path',
     (select bool_and(not p.prosecdef and p.proconfig @> array['search_path=""'])
