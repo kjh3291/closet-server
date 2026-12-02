@@ -56,10 +56,10 @@ describe("A10 GET /v1/points", () => {
     expect(r.status).toBe(200);
     expect(r.body.balance).toBe(-280);
     expect(r.body.history).toEqual([
-      { id: 4, amount: -500, reason: "REDEEM", description: "단종 품목 교환", created_at: "2026-11-13T01:00:00Z" },
-      { id: 3, amount: 100, reason: "COLLECT", description: "중앙도서관 센서 수집", created_at: "2026-11-12T01:00:00Z" },
-      { id: 2, amount: 20, reason: "FEEDBACK", description: "체감 피드백", created_at: "2026-11-11T01:00:00Z" },
-      { id: 1, amount: 100, reason: "COLLECT", description: "사회과학대 입구 센서 수집", created_at: "2026-11-10T01:00:00Z" },
+      { id: 4, amount: -500, reason: "REDEEM", description: "단종 품목 교환", ref_id: K1, created_at: "2026-11-13T01:00:00Z" },
+      { id: 3, amount: 100, reason: "COLLECT", description: "중앙도서관 센서 수집", ref_id: C2, created_at: "2026-11-12T01:00:00Z" },
+      { id: 2, amount: 20, reason: "FEEDBACK", description: "체감 피드백", ref_id: "f1", created_at: "2026-11-11T01:00:00Z" },
+      { id: 1, amount: 100, reason: "COLLECT", description: "사회과학대 입구 센서 수집", ref_id: C1, created_at: "2026-11-10T01:00:00Z" },
     ]);
   });
 
@@ -114,6 +114,16 @@ describe("A10 GET /v1/points", () => {
     }));
     const r = await read(await points(get("/v1/points?limit=1")));
     expect(r.body.balance).toBe(2500);
+  });
+
+  it("ref_id가 없는 행은 null로 내보낸다(명세 nullable)", async () => {
+    state.fake!.tables.point_ledger = [
+      { id: 9, user_id: USER_ID, amount: 20, reason: "FEEDBACK", ref_id: null, created_at: "2026-11-11T01:00:00+00:00" },
+    ];
+    const r = await read(await points(get("/v1/points")));
+    expect(r.body.history).toEqual([
+      { id: 9, amount: 20, reason: "FEEDBACK", description: "체감 피드백", ref_id: null, created_at: "2026-11-11T01:00:00Z" },
+    ]);
   });
 
   it("내역이 없으면 0과 빈 배열", async () => {

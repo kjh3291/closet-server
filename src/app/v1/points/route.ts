@@ -3,10 +3,9 @@
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { handle, json } from "@/lib/errors";
-import { describeEntries, type LedgerRow } from "@/lib/user2/points";
-import { must, num } from "@/lib/user2/query";
+import { historyEntries, type LedgerRow } from "@/lib/point-history";
+import { must } from "@/lib/user2/query";
 import { pointSumsOf } from "@/lib/points";
-import { toIsoUtc } from "@/lib/time";
 import { parseQuery, pointsQuery } from "@/lib/validate";
 
 export const runtime = "nodejs";
@@ -29,16 +28,10 @@ export const GET = handle(async (req: Request) => {
     [] as LedgerRow[],
   );
 
-  const [sums, descriptions] = await Promise.all([pointSumsOf(supabase, user.id), describeEntries(supabase, rows)]);
+  const [sums, history] = await Promise.all([pointSumsOf(supabase, user.id), historyEntries(supabase, rows)]);
 
   return json(200, {
     balance: sums.balance,
-    history: rows.map((r, i) => ({
-      id: num(r.id),
-      amount: num(r.amount),
-      reason: r.reason,
-      description: descriptions[i],
-      created_at: toIsoUtc(r.created_at),
-    })),
+    history,
   });
 });
