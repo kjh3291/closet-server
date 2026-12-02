@@ -54,7 +54,7 @@ export const DEFAULT_MESSAGE: Record<ErrorCode, string> = {
   FORBIDDEN: "권한이 없습니다",
   UNKNOWN_SENSOR: "등록되지 않은 센서입니다",
   NOT_FOUND: "찾을 수 없습니다",
-  REQUEST_ID_CONFLICT: "같은 요청 번호로 다른 내용이 왔습니다",
+  REQUEST_ID_CONFLICT: "같은 요청 번호로 다른 내용을 보냈습니다", // DB 함수(fn_save_collection·fn_redeem·fn_request)와 같은 문구
   FEEDBACK_ALREADY_DONE: "오늘은 이미 피드백을 보냈어요",
   INSUFFICIENT_POINTS: "포인트가 부족해요",
   OUT_OF_STOCK: "남은 수량이 없어요",

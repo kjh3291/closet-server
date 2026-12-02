@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ApiError, DEFAULT_MESSAGE, ERROR_CODES, STATUS, errorResponse, handle } from "@/lib/errors";
 
@@ -73,5 +74,14 @@ describe("errors", () => {
     );
     const res = await h(new Request("http://x/v1/a"), { params: Promise.resolve({ id: "7" }) });
     expect(await res.json()).toEqual({ url: "http://x/v1/a", id: "7" });
+  });
+});
+
+describe("DB 함수와 같은 문구", () => {
+  it("REQUEST_ID_CONFLICT 문구가 DB 함수(fn_save_collection·fn_redeem·fn_request) 응답과 같다", () => {
+    const sql = readFileSync("supabase/migrations/20261202000000_functions.sql", "utf8");
+    const dbMessages = [...sql.matchAll(/'REQUEST_ID_CONFLICT', 'message', '([^']+)'/g)].map((m) => m[1]);
+    expect(dbMessages.length).toBe(3);
+    for (const m of dbMessages) expect(m).toBe(DEFAULT_MESSAGE.REQUEST_ID_CONFLICT);
   });
 });
