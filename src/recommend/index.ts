@@ -72,7 +72,8 @@ export const NO_DATA_MESSAGE = "지금은 주변 기온 정보가 없어요. 잠
 
 /**
  * 구간에 맞는 부위별 의복 4개(OUTER·TOP·BOTTOM·ACC 순서)와 안내 문구.
- * - 아우터: 구간에 맞는 아우터 중 선호 스타일 순서대로 처음 맞는 것. 선호 스타일에 없으면 기본 순서로
+ * - 아우터: 구간에 맞는 아우터 중 선호 스타일 순서대로 처음 맞는 것. 선호 스타일에 없으면 기본 순서로,
+ *   그래도 없으면(스타일 값이 데이터 실수로 4종이 아닐 때) id 순 첫 번째 아우터
  * - 상의·하의·소품: 스타일과 상관없이 구간에 맞는 공용 의복 (구간마다 1벌)
  * - 맞는 옷이 없으면 item_id·name null (B4~B6 소품)
  * - 같은 조건의 옷이 여럿이면 id 순 첫 번째 → DB에서 읽는 순서와 상관없이 결과가 같다
@@ -92,7 +93,7 @@ export function recommend(input: {
     const candidates = fitting.filter((c) => c.slot === slot);
     const pick =
       slot === "OUTER"
-        ? styleOrder.map((s) => candidates.find((c) => c.style === s)).find((c) => c !== undefined)
+        ? (styleOrder.map((s) => candidates.find((c) => c.style === s)).find((c) => c !== undefined) ?? candidates[0])
         : candidates[0];
     return pick ? { slot, item_id: pick.id, name: pick.name } : { slot, item_id: null, name: null };
   });
