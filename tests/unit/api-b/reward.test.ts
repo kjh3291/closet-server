@@ -103,7 +103,7 @@ describe("A10 GET /v1/points", () => {
     }
   });
 
-  it("잔액은 1000행이 넘어도 끝까지 더한다", async () => {
+  it("잔액은 원장이 1000행을 넘어도 전체 합계(DB 함수 fn_point_balances)", async () => {
     state.fake!.tables.point_ledger = Array.from({ length: 2500 }, (_, i) => ({
       id: i + 1,
       user_id: USER_ID,

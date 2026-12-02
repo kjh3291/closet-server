@@ -1,6 +1,8 @@
 // 테스트용 가짜 supabase 클라이언트. 메모리의 표에 eq·in·gte·order·limit·range를 실제로 적용한다.
 // 열 선택(select의 열 목록)은 무시하고 행 전체를 돌려준다 — 라우트가 필요한 필드만 골라 내보내는지 확인할 수 있다.
 
+import { fakePointBalances, rpcResult } from "../fake-point-balances";
+
 type Row = Record<string, unknown>;
 type Filter = (r: Row) => boolean;
 
@@ -18,6 +20,16 @@ export class FakeDb {
 
   from(table: string) {
     return new Query(this, table);
+  }
+
+  /** fn_point_balances만 흉내 낸다(point_ledger에서 계산). failOn에 "point_ledger"가 있으면 오류 */
+  rpc(name: string, args: Record<string, unknown>) {
+    return rpcResult(() => {
+      this.calls.push({ table: `rpc:${name}`, op: "select" });
+      if (name !== "fn_point_balances") return { data: null, error: { message: `rpc 없음: ${name}` } };
+      if (this.failOn.has("point_ledger")) return { data: null, error: { message: "boom" } };
+      return { data: fakePointBalances(this.tables.point_ledger ?? [], args), error: null };
+    });
   }
 
   callsTo(table: string): number {
