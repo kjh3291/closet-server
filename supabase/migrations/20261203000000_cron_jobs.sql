@@ -1,8 +1,13 @@
 -- 정기 작업 예약: Supabase Cron(pg_cron)이 pg_net으로 서버의 내부 작업 주소를 부른다.
---   closet-sync            매분                       POST {서버 주소}/internal/jobs/sync            (C1 연구실 동기화)
 --   closet-expire-coupons  매일 한국 시간 00:05        POST {서버 주소}/internal/jobs/expire-coupons  (C2 쿠폰 만료)
 --                          pg_cron은 UTC(GMT)로 돈다 → UTC 15:05 = 다음 날 한국 시간 00:05
 --   closet-cron-cleanup    매일 UTC 15:30             cron.job_run_details를 7일만 남긴다(매분 작업이라 기록이 하루 1440줄씩 쌓인다)
+--
+-- C1(연구실 동기화, 매분)은 여기서 예약하지 않는다. 지금 서버의 연구실 어댑터(src/lib/jobs/sync-adapter.ts)는
+-- 임시 구현이라 항상 실패하므로, 예약하면 Vault 값을 넣는 순간 매분 500이 쌓인다.
+-- C1은 src/sync(서종혁) 연결 PR에서 같은 함수로 예약한다. 예약 SQL 예시:
+--   select cron.schedule('closet-sync', '* * * * *',
+--     $job$ select private.call_closet_job('/internal/jobs/sync', 30000) $job$);
 --
 -- 서버 주소와 JOB_SECRET은 이 파일에 쓰지 않고 Supabase Vault에서 읽는다. 배포 후 Vault에 두 값을 넣는다(README "배포 후 할 일").
 --   closet_server_url    예: https://closet-server.vercel.app   (끝의 / 는 있어도 된다)
@@ -77,9 +82,13 @@ begin
   create schema if not exists extensions;
   create extension if not exists pg_net with schema extensions;
 
-  -- 같은 이름이면 덮어쓰므로 다시 실행해도 작업은 3개다
-  perform cron.schedule('closet-sync', '* * * * *',
-    $job$ select private.call_closet_job('/internal/jobs/sync', 30000) $job$);
+  -- C1은 아직 켜지 않는다(위 설명). 먼저 예약된 환경이 있으면 내린다.
+  -- cron.unschedule(이름)은 지금 역할이 만든 작업만 찾고 없으면 오류라, 같은 조건으로 있는지 먼저 본다
+  if exists (select 1 from cron.job where jobname = 'closet-sync' and username = current_user) then
+    perform cron.unschedule('closet-sync');
+  end if;
+
+  -- 같은 이름이면 덮어쓰므로 다시 실행해도 작업은 2개다
   perform cron.schedule('closet-expire-coupons', '5 15 * * *',
     $job$ select private.call_closet_job('/internal/jobs/expire-coupons', 30000) $job$);
   perform cron.schedule('closet-cron-cleanup', '30 15 * * *',
