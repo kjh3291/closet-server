@@ -1,5 +1,5 @@
 {
-  "_comment": "의복 목록 22벌 (담당: 서종혁, 설계 3.5). id는 앱 이미지 파일명과 같다: res/drawable/clothes/<id>.png — 한 번 정하면 바꾸지 않는다. slot: OUTER/TOP/BOTTOM/ACC, style: 아우터는 MINIMAL/CASUAL/STREET/SPORTY, 상의·하의·소품은 COMMON, bands: B1~B6, is_default: 가입 지급, milestone: 누적 수집 5/10/20회 지급(없으면 null)",
+  "_comment": "의복 목록 22벌 (담당: 서종혁, 설계 3.5). id는 앱 이미지 파일명과 같다: assets/clothes/<id>.png — 한 번 정하면 바꾸지 않는다. slot: OUTER/TOP/BOTTOM/ACC, style: 아우터는 MINIMAL/CASUAL/STREET/SPORTY, 상의·하의·소품은 COMMON, bands: B1~B6, is_default: 가입 지급, milestone: 누적 수집 5/10/20회 지급(없으면 null)",
   "items": [
     { "id": "padding_long_01",      "name": "롱패딩",           "slot": "OUTER",  "style": "MINIMAL", "bands": ["B1", "B2"],       "is_default": false, "milestone": 20 },
     { "id": "padding_short_01",     "name": "숏패딩",           "slot": "OUTER",  "style": "CASUAL",  "bands": ["B1", "B2"],       "is_default": false, "milestone": 5 },
