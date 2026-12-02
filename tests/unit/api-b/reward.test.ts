@@ -133,8 +133,33 @@ describe("A10 GET /v1/points", () => {
     expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(0);
   });
 
-  it("내역이 잘리면(limit과 같은 수) DB 함수로 전체 합계", async () => {
-    await points(get("/v1/points?limit=4"));
+  it("내역이 잘리면(받은 행 < 전체 행) DB 함수로 전체 합계", async () => {
+    await points(get("/v1/points?limit=2"));
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(1);
+  });
+
+  it("내역 수가 limit과 딱 같아도 전체를 다 받았으면 내역 합(DB 함수 안 부름)", async () => {
+    const all = (state.fake!.tables.point_ledger ?? []).filter((r) => r.user_id === USER_ID).length;
+    const r = await read(await points(get(`/v1/points?limit=${all}`)));
+    const sum = (r.body.history as { amount: number }[]).reduce((a, h) => a + h.amount, 0);
+    expect((r.body.history as unknown[]).length).toBe(all);
+    expect(r.body.balance).toBe(sum);
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(0);
+  });
+
+  it("max_rows가 limit보다 작아 내역이 잘려 와도 잔액은 전체 합계(DB 함수)", async () => {
+    state.fake!.tables.point_ledger = Array.from({ length: 5 }, (_, i) => ({
+      id: i + 1,
+      user_id: USER_ID,
+      amount: 10,
+      reason: "FEEDBACK",
+      ref_id: null,
+      created_at: `2026-11-0${i + 1}T00:00:00+00:00`,
+    }));
+    state.fake!.maxRows = 3; // limit 50보다 작다 → 3행만 오지만 끝이 아니다
+    const r = await read(await points(get("/v1/points?limit=50")));
+    expect((r.body.history as unknown[]).length).toBe(3);
+    expect(r.body.balance).toBe(50);
     expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(1);
   });
 

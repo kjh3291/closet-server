@@ -13,6 +13,8 @@ export class FakeDb {
   calls: Call[] = [];
   /** 이 표를 조회하면 오류를 돌려준다 */
   failOn = new Set<string>();
+  /** PostgREST max_rows 흉내: 한 번에 돌려주는 최대 행 수 (null이면 제한 없음) */
+  maxRows: number | null = null;
 
   constructor(tables: Record<string, Row[]> = {}) {
     this.tables = tables;
@@ -125,6 +127,7 @@ class Query implements PromiseLike<{ data: unknown; error: unknown; count: numbe
     }
     if (this.rng) rows = rows.slice(this.rng[0], this.rng[1] + 1);
     if (this.lim !== null) rows = rows.slice(0, this.lim);
+    if (this.fake.maxRows !== null) rows = rows.slice(0, this.fake.maxRows);
     const count = this.wantCount ? hit.length : null;
     if (this.head) return { data: null, error: null, count };
     if (this.single) return { data: rows[0] ?? null, error: null, count };
