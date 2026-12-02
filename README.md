@@ -42,6 +42,22 @@ npm run dev                   # http://localhost:3000
 
 PR마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 검사를 모두 돌린다.
 
+## 배포 후 할 일: 정기 작업 켜기
+`supabase db push`로 마이그레이션을 적용하면 Supabase Cron에 작업 3개가 예약된다(`20261203000000_cron_jobs.sql`).
+C1 동기화는 매분, C2 쿠폰 만료는 매일 한국 시간 00:05에 서버를 부른다. 서버 주소와 비밀값은 **Vault**에서 읽으므로,
+Vercel 배포가 끝나면 Supabase 대시보드 SQL Editor에서 한 번만 넣는다. 넣기 전에는 작업이 아무것도 부르지 않고 넘어간다.
+
+```sql
+-- 값은 자리표시. 실제 값은 이 파일·채팅에 적지 않는다
+select vault.create_secret('https://<배포 주소>', 'closet_server_url');
+select vault.create_secret('<Vercel의 JOB_SECRET과 같은 값>', 'closet_job_secret');
+
+-- 확인: 몇 분 뒤 succeeded가 보이고, net._http_response의 status_code가 200이면 된다
+select j.jobname, d.status, d.start_time from cron.job_run_details d join cron.job j using (jobid) order by d.start_time desc limit 5;
+select status_code, error_msg, created from net._http_response order by created desc limit 5;
+```
+값을 바꿀 때는 `vault.update_secret((select id from vault.secrets where name = 'closet_job_secret'), '<새 값>')`.
+
 ## 협업 규칙
 [closet-project/CONTRIBUTING.md](https://github.com/kjh3291/closet-project/blob/main/CONTRIBUTING.md)를 따른다.
 `main`은 항상 배포 가능, 작업은 `feat/이슈번호-설명` 브랜치 → PR(리뷰 1명, Squash).
