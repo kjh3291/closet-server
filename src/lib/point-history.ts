@@ -5,6 +5,7 @@
 // 행마다 묻지 않고 종류별로 한꺼번에 찾는다(표마다 한 번, 긴 목록은 나눠서).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { num } from "@/lib/admin2/query";
 import { ApiError } from "@/lib/errors";
 import { toIsoUtc } from "@/lib/time";
 
@@ -104,8 +105,9 @@ export async function describeLedger(supabase: SupabaseClient, rows: readonly Le
 export async function historyEntries(supabase: SupabaseClient, rows: readonly LedgerRow[]): Promise<PointEntry[]> {
   const descriptions = await describeLedger(supabase, rows);
   return rows.map((r, i) => ({
-    id: Number(r.id),
-    amount: Number(r.amount),
+    // 숫자가 아닌 값(열 이름 오타·스키마 변경)은 null로 흘리지 않고 500으로 막는다
+    id: num(r.id),
+    amount: num(r.amount),
     reason: r.reason,
     description: descriptions[i]!,
     ref_id: r.ref_id,
