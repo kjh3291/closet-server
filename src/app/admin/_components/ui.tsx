@@ -49,6 +49,23 @@ export function LoadState({
   return null;
 }
 
+/** 배포 설정이 빠졌을 때 화면 전체가 멈추지 않고 보여 줄 안내 */
+export function ConfigError({ missing }: { missing: string[] }) {
+  return (
+    <main className="login">
+      <div className="login-card">
+        <h1 className="page-title">관리자 웹 설정이 필요해요</h1>
+        <div className="notice notice-error" role="alert">
+          <span>
+            이 배포에 환경 변수 <code>{missing.join(", ")}</code>가 없어요. Vercel → Settings → Environment Variables에서
+            이 배포의 환경(Production/Preview)에 값을 넣고 다시 배포(Redeploy)해 주세요.
+          </span>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 /** 저장 결과 등 짧은 안내 */
 export function Notice({ kind, children }: { kind: "error" | "success"; children: React.ReactNode }) {
   return (

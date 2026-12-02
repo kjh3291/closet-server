@@ -6,8 +6,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Field, Notice } from "../_components/ui";
-import { supabase } from "../_lib/supabase";
+import { ConfigError, Field, Notice } from "../_components/ui";
+import { missingPublicEnv, supabase } from "../_lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,8 +16,11 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const missing = missingPublicEnv();
+
   // 이미 로그인돼 있으면 홈으로
   useEffect(() => {
+    if (missingPublicEnv().length > 0) return;
     supabase()
       .auth.getSession()
       .then(({ data }) => {
@@ -47,6 +50,8 @@ export default function LoginPage() {
       setBusy(false);
     }
   }
+
+  if (missing.length > 0) return <ConfigError missing={missing} />;
 
   return (
     <main className="login">

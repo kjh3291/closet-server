@@ -6,7 +6,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { supabase } from "../_lib/supabase";
+import { missingPublicEnv, supabase } from "../_lib/supabase";
+import { ConfigError } from "./ui";
 
 /** 상단 메뉴. 순서 = 설계 문서 화면 번호 순 */
 export const NAV_ITEMS = [
@@ -29,7 +30,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [email, setEmail] = useState<string | null>(null);
 
+  const missing = missingPublicEnv();
+
   useEffect(() => {
+    if (missingPublicEnv().length > 0) return;
     let alive = true;
     const auth = supabase().auth;
     auth.getSession().then(({ data }) => {
@@ -54,6 +58,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     await supabase().auth.signOut();
     router.replace("/admin/login");
   }
+
+  if (missing.length > 0) return <ConfigError missing={missing} />;
 
   if (email === null) {
     return <p className="admin-loading">로그인 확인 중…</p>;
