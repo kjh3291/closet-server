@@ -1,0 +1,15 @@
+# 시연 준비 스크립트
+
+마이그레이션이 아니라서 `supabase db push`로 실행되지 않는다. 시연 전에 필요한 것만 직접 실행한다.
+
+| 파일 | 하는 일 | 언제 |
+|---|---|---|
+| `01_test_sensors.sql` | 시험 센서 등록 (`TODO(경원)` 자리에 실제 센서 ID·이름·좌표) | 경원님이 시험 센서 ID를 주면 |
+| `02_demo_collections.sql` | 시연 계정에 지난 수집 4건(서로 다른 날, 각 100P) 넣기 → 시연 날 첫 수집이 5번째라 숏패딩 지급 장면이 나온다. 0P 수집을 세는지(P8)와 관계없이 동작 | 시연 전날 |
+
+실행: 원격 DB 연결 문자열을 `DATABASE_URL`에 두고(채팅·파일에 적지 않는다)
+```bash
+psql "$DATABASE_URL" -f supabase/demo/01_test_sensors.sql
+psql "$DATABASE_URL" -v user_id=<시연 사용자 uuid> -f supabase/demo/02_demo_collections.sql
+```
+시연 사용자는 앱에서 가입(A1)한 계정을 쓴다. user_id는 대시보드 Table Editor의 `users`에서 찾는다.
