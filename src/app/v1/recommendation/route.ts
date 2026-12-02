@@ -1,14 +1,13 @@
 // A4 GET /v1/recommendation?lat&lng — 체감 기온과 옷 추천 (openapi getRecommendation, 설계 3.5)
 // 기준 기온: 300m 안 가장 가까운 FRESH 센서(NEAREST) → FRESH 센서 중앙값(CAMPUS_MEDIAN) → NONE
-// 체감 기온·구간은 src/lib/feel.ts, 옷 고르기는 src/lib/user/outfit-temp.ts (둘 다 recommend 모듈로 바뀔 임시 구현)
+// 체감 기온·구간·옷 고르기·안내 문구는 src/recommend. 기준 센서 고르기와 owned 표시는 여기서 한다.
 
 import { requireUser } from "@/lib/auth";
 import { handle, json } from "@/lib/errors";
-import { bandOf, bmiOffset, feelTemp } from "@/lib/feel";
-import { NO_DATA_MESSAGE, bandMessage, selectOutfit } from "@/lib/user/outfit-temp";
 import { activeSensorsWithLatest, allClothes, ownedItemIds } from "@/lib/user/queries";
 import { pickSource } from "@/lib/user/sensors";
 import { parseQuery, recommendationQuery } from "@/lib/validate";
+import { NO_DATA_MESSAGE, bandOf, bmiOffset, feelTemp, recommend } from "@/recommend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,15 +41,17 @@ export const GET = handle(async (req: Request) => {
     feedbackOffsetC: user.feedback_offset_c,
     requestOffsetC: user.request_offset_c,
   });
-  const band = bandOf(feel.feel_temp_c);
+  const band = bandOf(feel.feelTempC);
   const [clothes, owned] = await Promise.all([allClothes(), ownedItemIds(user.id)]);
+  const { outfit, message } = recommend({ band, styles: user.styles, clothes });
 
   return json(200, {
     source,
     adjustments: feel.adjustments,
-    feel_temp_c: feel.feel_temp_c,
+    feel_temp_c: feel.feelTempC,
     band,
-    outfit: selectOutfit(band, user.styles, clothes, owned),
-    message: bandMessage(band),
+    // owned는 옷장 보유 표시일 뿐 고르는 데 쓰지 않는다. 빈 칸(item_id null)은 false
+    outfit: outfit.map((o) => ({ ...o, owned: o.item_id !== null && owned.has(o.item_id) })),
+    message,
   });
 });

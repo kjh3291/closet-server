@@ -11,10 +11,11 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { callFn } from "@/lib/db";
 import { ApiError, handle, json } from "@/lib/errors";
-import { bandOf, feelTemp, round2 } from "@/lib/feel";
+import { round2 } from "@/lib/round";
 import { sameContent } from "@/lib/user/collection";
 import { findCollection, isActiveSensor } from "@/lib/user/queries";
 import { COLLECTION_RULES, collectionBody, parse } from "@/lib/validate";
+import { bandOf, feelTemp } from "@/recommend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,8 +88,8 @@ export const POST = handle(async (req: Request) => {
     p_eco2_ppm: c.eco2_ppm,
     p_measured_at: c.measured_at,
     p_rssi: c.rssi,
-    p_band: bandOf(feel.feel_temp_c),
-    p_feel_temp_c: feel.feel_temp_c,
+    p_band: bandOf(feel.feelTempC),
+    p_feel_temp_c: feel.feelTempC,
   });
   return json(status, body);
 });

@@ -3,7 +3,7 @@
 
 import { requireUser } from "@/lib/auth";
 import { handle, json } from "@/lib/errors";
-import { bmiOffset } from "@/lib/feel";
+import { bmiOffset } from "@/recommend";
 import { kstDate } from "@/lib/time";
 import { dailyCap, feedbackDoneOn, ledgerSums } from "@/lib/user/queries";
 
