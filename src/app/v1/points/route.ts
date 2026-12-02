@@ -1,5 +1,7 @@
 // A10 GET /v1/points?limit — 잔액과 최신순 내역. 잔액은 point_ledger.amount 합계다(따로 저장하지 않는다).
+// 내역 전체가 limit 안에 들어오면 잔액 = 내역 합(같은 읽기라 항상 일치), 잘렸으면 fn_point_balances.
 
+import { num } from "@/lib/admin2/query";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { handle, json } from "@/lib/errors";
@@ -28,10 +30,15 @@ export const GET = handle(async (req: Request) => {
     [] as LedgerRow[],
   );
 
-  const [sums, history] = await Promise.all([pointSumsOf(supabase, user.id), historyEntries(supabase, rows)]);
+  // 내역이 limit보다 적게 왔으면 원장 전체를 한 번에 읽은 것이다 → 잔액을 그 합으로 계산해 내역과 항상 맞춘다
+  // (따로 읽으면 그 사이에 들어온 적립·교환이 한쪽에만 보일 수 있다). 내역이 잘렸을 때만 DB 함수로 전체 합계를 구한다
+  const complete = rows.length < limit;
+  const [balance, history] = await Promise.all([
+    complete
+      ? Promise.resolve(rows.reduce((sum, r) => sum + num(r.amount), 0))
+      : pointSumsOf(supabase, user.id).then((s) => s.balance),
+    historyEntries(supabase, rows),
+  ]);
 
-  return json(200, {
-    balance: sums.balance,
-    history,
-  });
+  return json(200, { balance, history });
 });

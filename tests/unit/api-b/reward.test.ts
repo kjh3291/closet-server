@@ -126,6 +126,18 @@ describe("A10 GET /v1/points", () => {
     ]);
   });
 
+  it("내역이 limit 안에 다 들어오면 잔액은 내역 합이고 DB 함수를 부르지 않는다(내역과 항상 일치)", async () => {
+    const r = await read(await points(get("/v1/points")));
+    const sum = (r.body.history as { amount: number }[]).reduce((a, h) => a + h.amount, 0);
+    expect(r.body.balance).toBe(sum);
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(0);
+  });
+
+  it("내역이 잘리면(limit과 같은 수) DB 함수로 전체 합계", async () => {
+    await points(get("/v1/points?limit=4"));
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(1);
+  });
+
   it("내역이 없으면 0과 빈 배열", async () => {
     state.fake!.tables.point_ledger = [];
     expect((await read(await points(get("/v1/points")))).body).toEqual({ balance: 0, history: [] });
