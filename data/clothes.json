@@ -1,11 +1,27 @@
 {
-  "_comment": "의복 목록 (담당: 서종혁). id는 앱 이미지 파일명과 같다: res/drawable/clothes/<id>.png. slot: OUTER/TOP/BOTTOM/ACC, style: CASUAL/MINIMAL/STREET/SPORTY, bands: B1~B6",
+  "_comment": "의복 목록 22벌 (담당: 서종혁, 설계 3.5). id는 앱 이미지 파일명과 같다: res/drawable/clothes/<id>.png — 한 번 정하면 바꾸지 않는다. slot: OUTER/TOP/BOTTOM/ACC, style: 아우터는 MINIMAL/CASUAL/STREET/SPORTY, 상의·하의·소품은 COMMON, bands: B1~B6, is_default: 가입 지급, milestone: 누적 수집 5/10/20회 지급(없으면 null)",
   "items": [
-    { "id": "coat_basic_01",   "name": "기본 코트",   "slot": "OUTER",  "style": "MINIMAL", "bands": ["B3", "B4"], "is_default": true },
-    { "id": "knit_basic_01",   "name": "기본 니트",   "slot": "TOP",    "style": "CASUAL",  "bands": ["B1", "B2", "B3"], "is_default": true },
-    { "id": "pants_slacks_01", "name": "슬랙스",      "slot": "BOTTOM", "style": "MINIMAL", "bands": ["B2", "B3", "B4", "B5"], "is_default": true },
-    { "id": "scarf_gray_01",   "name": "회색 목도리", "slot": "ACC",    "style": "CASUAL",  "bands": ["B1", "B2", "B3"], "is_default": true },
-    { "id": "coat_wool_01",    "name": "울 코트",     "slot": "OUTER",  "style": "MINIMAL", "bands": ["B3", "B4"], "is_default": false },
-    { "id": "padding_short_01","name": "숏패딩",      "slot": "OUTER",  "style": "STREET",  "bands": ["B1", "B2"], "is_default": false }
+    { "id": "padding_long_01",      "name": "롱패딩",           "slot": "OUTER",  "style": "MINIMAL", "bands": ["B1", "B2"],       "is_default": false, "milestone": 20 },
+    { "id": "padding_short_01",     "name": "숏패딩",           "slot": "OUTER",  "style": "CASUAL",  "bands": ["B1", "B2"],       "is_default": false, "milestone": 5 },
+    { "id": "puffer_over_01",       "name": "오버핏 푸퍼",      "slot": "OUTER",  "style": "STREET",  "bands": ["B1", "B2"],       "is_default": false, "milestone": null },
+    { "id": "down_sport_01",        "name": "스포츠 다운 점퍼", "slot": "OUTER",  "style": "SPORTY",  "bands": ["B1", "B2"],       "is_default": false, "milestone": null },
+    { "id": "coat_wool_01",         "name": "울 코트",          "slot": "OUTER",  "style": "MINIMAL", "bands": ["B3", "B4"],       "is_default": true,  "milestone": null },
+    { "id": "fleece_basic_01",      "name": "플리스 재킷",      "slot": "OUTER",  "style": "CASUAL",  "bands": ["B3", "B4"],       "is_default": false, "milestone": null },
+    { "id": "jumper_over_01",       "name": "오버핏 점퍼",      "slot": "OUTER",  "style": "STREET",  "bands": ["B3", "B4"],       "is_default": false, "milestone": null },
+    { "id": "padding_light_01",     "name": "경량 패딩",        "slot": "OUTER",  "style": "SPORTY",  "bands": ["B3", "B4"],       "is_default": false, "milestone": null },
+    { "id": "jacket_tailored_01",   "name": "테일러드 재킷",    "slot": "OUTER",  "style": "MINIMAL", "bands": ["B5", "B6"],       "is_default": false, "milestone": null },
+    { "id": "cardigan_thin_01",     "name": "얇은 가디건",      "slot": "OUTER",  "style": "CASUAL",  "bands": ["B5", "B6"],       "is_default": false, "milestone": null },
+    { "id": "jacket_denim_01",      "name": "데님 재킷",        "slot": "OUTER",  "style": "STREET",  "bands": ["B5", "B6"],       "is_default": false, "milestone": null },
+    { "id": "windbreaker_basic_01", "name": "바람막이",         "slot": "OUTER",  "style": "SPORTY",  "bands": ["B5", "B6"],       "is_default": false, "milestone": null },
+    { "id": "knit_thick_01",        "name": "두꺼운 니트",      "slot": "TOP",    "style": "COMMON",  "bands": ["B1"],             "is_default": false, "milestone": null },
+    { "id": "knit_basic_01",        "name": "기본 니트",        "slot": "TOP",    "style": "COMMON",  "bands": ["B2", "B3"],       "is_default": true,  "milestone": null },
+    { "id": "mtm_basic_01",         "name": "맨투맨",           "slot": "TOP",    "style": "COMMON",  "bands": ["B4"],             "is_default": false, "milestone": null },
+    { "id": "tshirt_long_01",       "name": "긴팔 티셔츠",      "slot": "TOP",    "style": "COMMON",  "bands": ["B5"],             "is_default": false, "milestone": null },
+    { "id": "tshirt_short_01",      "name": "반팔 티셔츠",      "slot": "TOP",    "style": "COMMON",  "bands": ["B6"],             "is_default": false, "milestone": null },
+    { "id": "pants_fleece_01",      "name": "기모 바지",        "slot": "BOTTOM", "style": "COMMON",  "bands": ["B1"],             "is_default": false, "milestone": null },
+    { "id": "pants_slacks_01",      "name": "슬랙스",           "slot": "BOTTOM", "style": "COMMON",  "bands": ["B2", "B3", "B4"], "is_default": true,  "milestone": null },
+    { "id": "pants_cotton_01",      "name": "면바지",           "slot": "BOTTOM", "style": "COMMON",  "bands": ["B5", "B6"],       "is_default": false, "milestone": null },
+    { "id": "beanie_knit_01",       "name": "니트 비니",        "slot": "ACC",    "style": "COMMON",  "bands": ["B1"],             "is_default": false, "milestone": 10 },
+    { "id": "scarf_gray_01",        "name": "회색 목도리",      "slot": "ACC",    "style": "COMMON",  "bands": ["B2", "B3"],       "is_default": true,  "milestone": null }
   ]
 }
