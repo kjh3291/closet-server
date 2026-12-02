@@ -149,8 +149,8 @@ create table public.clothes (
   milestone  integer unique check (milestone in (5, 10, 20)),   -- 누적 수집 5·10·20회에 1벌씩 (설계 3.5)
   unique (id, slot),                                      -- [추가] wearing의 부위 검사용
   check (not (is_default and milestone is not null))      -- [추가] 가입 지급과 수집 보상은 겹치지 않는다
-  -- TODO: 설계 3.5 "아우터는 스타일 4종, 상의·하의·소품은 COMMON" 규칙은 clothes.json을 고친 뒤
-  --       check ((slot = 'OUTER') = (style <> 'COMMON')) 로 추가한다 [팀 확인: 서종혁]
+  -- 설계 3.5 "아우터는 스타일 4종, 상의·하의·소품은 COMMON" 규칙 check ((slot = 'OUTER') = (style <> 'COMMON'))은
+  -- 의복 22벌을 넣으면서 20261203000200_clothes_rewards.sql에서 추가했다 (clothes_style_by_slot_check)
 );
 
 create table public.closet_items (
