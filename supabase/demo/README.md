@@ -13,3 +13,7 @@ psql "$DATABASE_URL" -f supabase/demo/01_test_sensors.sql
 psql "$DATABASE_URL" -v user_id=<시연 사용자 uuid> -f supabase/demo/02_demo_collections.sql
 ```
 시연 사용자는 앱에서 가입(A1)한 계정을 쓴다. user_id는 대시보드 Table Editor의 `users`에서 찾는다.
+
+- `01`은 이미 등록된 센서를 바꾸지 않는다(새 센서만 넣는다).
+- `02`의 `n`은 첫 보상 기준(지금 5회)보다 작아야 한다. 아니면 오류로 멈춘다.
+- 시연 계정은 일반 계정(`is_test = false`)이라 관리자 통계(B7)에 지난 날짜 수집이 잡힌다. 시연이 끝나면 `is_test = true`로 바꿔 통계에서 뺀다.

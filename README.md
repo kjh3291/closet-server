@@ -43,7 +43,7 @@ npm run dev                   # http://localhost:3000
 PR마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 검사를 모두 돌린다.
 
 ## 배포 후 할 일: 정기 작업 켜기
-`supabase db push`로 마이그레이션을 적용하면 Supabase Cron에 작업 2개가 예약된다(`20261203000000_cron_jobs.sql`).
+`supabase db push`로 마이그레이션을 적용하면 Supabase Cron에 작업 2개가 예약된다(`20261203000400_cron_jobs.sql`).
 C2 쿠폰 만료는 매일 한국 시간 00:05에 서버를 부르고, 나머지 하나는 실행 기록을 7일만 남기는 정리 작업이다.
 서버 주소와 비밀값은 **Vault**에서 읽으므로, Vercel 배포가 끝나면 Supabase 대시보드 SQL Editor에서 한 번만 넣는다.
 넣기 전에는 작업이 아무것도 부르지 않고 넘어간다.

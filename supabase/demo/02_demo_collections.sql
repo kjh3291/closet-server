@@ -44,6 +44,10 @@ begin
 
   select count(*) into v_have from public.collections c where c.user_id = p.user_id;
   select min(cl.milestone) into v_first_ms from public.clothes cl where cl.milestone is not null;
+  -- n이 첫 보상 기준 이상이면 보상 없이 기준을 넘겨 버린다(지난 수집은 보상을 지급하지 않고 넣으므로)
+  if v_first_ms is not null and p.n >= v_first_ms then
+    raise exception 'n(%)은 첫 보상 기준(%회)보다 작아야 합니다. 시연 날 수집으로 기준을 채워야 보상 장면이 나옵니다', p.n, v_first_ms;
+  end if;
   if v_first_ms is not null and v_have >= v_first_ms then
     raise notice '사용자 %는 이미 수집 %건으로 첫 보상 기준(%회) 이상 — 넣지 않습니다. 새 계정(A1)으로 다시 하세요',
       p.user_id, v_have, v_first_ms;

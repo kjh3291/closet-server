@@ -10,9 +10,8 @@ insert into public.sensors (id, name, building, lat, lng, active) values
   -- 12/3 경원님 요청: 실제 연구실 센서(sensor 15). 좌표는 연구실 최신값 API 응답 값. 실제 서버에는 12/3 등록함
   ('S15', '사회과학대 입구', NULL, 36.62974, 127.456406, true)
   -- 다른 실제 센서도 같은 형식으로 추가: ,('S12', '표시 이름', '건물', 위도, 경도, true)
-on conflict (id) do update
-  set name = excluded.name, building = excluded.building,
-      lat = excluded.lat, lng = excluded.lng, active = excluded.active;
+-- 이미 있는 센서는 바꾸지 않는다(운영 중 끈 센서를 다시 켜거나 건물 이름을 지우지 않게). 값을 바꿀 때는 관리자 화면에서
+on conflict (id) do nothing;
 
 -- 확인
 select id, name, building, lat, lng, active from public.sensors where id in ('S901', 'S15') order by id;

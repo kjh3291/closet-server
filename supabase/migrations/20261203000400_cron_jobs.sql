@@ -1,7 +1,8 @@
 -- 정기 작업 예약: Supabase Cron(pg_cron)이 pg_net으로 서버의 내부 작업 주소를 부른다.
+-- 파일 번호: 실제 DB에 …000100·…000200이 이미 있고 …000300은 #30(같은 시각 앱 값)이 써서 …000400으로 둔다(#23 리뷰).
 --   closet-expire-coupons  매일 한국 시간 00:05        POST {서버 주소}/internal/jobs/expire-coupons  (C2 쿠폰 만료)
 --                          pg_cron은 UTC(GMT)로 돈다 → UTC 15:05 = 다음 날 한국 시간 00:05
---   closet-cron-cleanup    매일 UTC 15:30             cron.job_run_details를 7일만 남긴다(매분 작업이라 기록이 하루 1440줄씩 쌓인다)
+--   closet-cron-cleanup    매일 UTC 15:30             cron.job_run_details를 7일만 남긴다(지금은 하루 몇 줄이지만, C1을 매분 켜면 하루 1440줄씩 쌓인다)
 --
 -- C1(연구실 동기화, 매분)은 여기서 예약하지 않는다. 지금 서버의 연구실 어댑터(src/lib/jobs/sync-adapter.ts)는
 -- 임시 구현이라 항상 실패하므로, 예약하면 Vault 값을 넣는 순간 매분 500이 쌓인다.
