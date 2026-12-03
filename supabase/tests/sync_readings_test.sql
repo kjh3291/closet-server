@@ -18,6 +18,8 @@ insert into public.sensors (id, name, lat, lng, active) values
   ('S951', '동기화 센서 1', 36.62, 127.45, true),
   ('S952', '동기화 센서 2', 36.62, 127.45, true),
   ('S953', '동기화 센서 3', 36.62, 127.45, true),
+  ('S954', '동기화 센서 4', 36.62, 127.45, true),
+  ('S955', '동기화 센서 5', 36.62, 127.45, true),
   ('S959', '꺼진 동기화 센서', 36.62, 127.45, false);
 
 select pg_temp.ok('runs_as_service_role', current_user = 'service_role', current_user);
@@ -58,6 +60,47 @@ begin
      from public.sensor_latest where sensor_id = 'S953'));
 exception when others then
   perform pg_temp.ok('block_newer_only', false, sqlerrm);
+end $$;
+
+-- ───────────────────────── 같은 측정 시각: 앱 값(APP)을 남긴다 ─────────────────────────
+-- 앱은 BLE 패킷 시각을 연구실과 A6에 똑같이 보낸다. 같은 측정이면 소수점까지 있는 앱 값이 남아야 한다.
+do $$
+declare
+  u1  uuid := (public.fn_create_user('t-tie-1')->'body'->>'user_id')::uuid;
+  u2  uuid := (public.fn_create_user('t-tie-2')->'body'->>'user_id')::uuid;
+  u3  uuid := (public.fn_create_user('t-tie-3')->'body'->>'user_id')::uuid;
+  t   timestamptz := date_trunc('second', now()) - interval '2 minutes';
+  res jsonb;
+begin
+  -- S954: 연구실 값(정수)이 먼저 → 같은 시각 앱 값이 바꾼다
+  perform public.fn_save_lab_readings(jsonb_build_array(
+    jsonb_build_object('sensor_id', 'S954', 'temperature_c', 4, 'eco2_ppm', null, 'measured_at', t)));
+  res := public.fn_save_collection(u1, gen_random_uuid(), 'S954', 3.47, 612, t, -60, 'B3', 2.0);
+  perform pg_temp.ok('tie_app_replaces_lab',
+    (res->>'status')::int = 201 and
+    (select temperature_c = 3.47 and eco2_ppm = 612 and source = 'APP' and measured_at = t
+     from public.sensor_latest where sensor_id = 'S954'),
+    res::text || ' / ' || (select row_to_json(l)::text from public.sensor_latest l where sensor_id = 'S954'));
+
+  -- 같은 시각 연구실 값이 다시 와도 앱 값을 덮지 않는다
+  perform public.fn_save_lab_readings(jsonb_build_array(
+    jsonb_build_object('sensor_id', 'S954', 'temperature_c', 4, 'eco2_ppm', null, 'measured_at', t)));
+  perform pg_temp.ok('tie_lab_keeps_app',
+    (select temperature_c = 3.47 and source = 'APP' from public.sensor_latest where sensor_id = 'S954'));
+
+  -- S955: 같은 시각 앱 값끼리는 먼저 저장된 값을 그대로 둔다
+  perform public.fn_save_collection(u2, gen_random_uuid(), 'S955', 3.47, 612, t, -60, 'B3', 2.0);
+  perform public.fn_save_collection(u3, gen_random_uuid(), 'S955', 3.50, 615, t, -60, 'B3', 2.0);
+  perform pg_temp.ok('tie_app_keeps_first_app',
+    (select temperature_c = 3.47 and eco2_ppm = 612 and source = 'APP' from public.sensor_latest where sensor_id = 'S955'));
+
+  -- 연구실 값이 더 최근이면 앱 값을 바꾼다 (기존 규칙 그대로)
+  perform public.fn_save_lab_readings(jsonb_build_array(
+    jsonb_build_object('sensor_id', 'S955', 'temperature_c', 5, 'eco2_ppm', null, 'measured_at', t + interval '1 second')));
+  perform pg_temp.ok('tie_newer_lab_still_replaces',
+    (select temperature_c = 5.00 and source = 'LAB' from public.sensor_latest where sensor_id = 'S955'));
+exception when others then
+  perform pg_temp.ok('block_tie', false, sqlerrm);
 end $$;
 
 -- ───────────────────────── 중복 무시 ─────────────────────────
