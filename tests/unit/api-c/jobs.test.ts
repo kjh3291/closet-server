@@ -154,6 +154,28 @@ describe("C1 동기화", () => {
     expect(state.fake.tables.sensor_latest!.find((l) => l.sensor_id === "S3")).toMatchObject({ temperature_c: 7 });
   });
 
+  it("eCO2가 소수·음수면 그 값만 비우고 저장한다(한 건 때문에 묶음 전체가 실패하지 않게)", async () => {
+    const r = await runSync(
+      adapter(
+        [
+          { sensorId: "S1", temperatureC: 3, eco2Ppm: 412.5, measuredAt: "2026-12-01T02:59:00Z" },
+          { sensorId: "S2", temperatureC: 4, eco2Ppm: -1, measuredAt: "2026-12-01T02:59:00Z" },
+          { sensorId: "S3", temperatureC: 5, eco2Ppm: 600, measuredAt: "2026-12-01T02:59:00Z" },
+        ],
+        ZERO,
+      ),
+      state.fake.client,
+      NOW,
+    );
+    expect(r).toEqual({ ok: true, inserted: 3, dropped: ZERO });
+    const sent = rpcCalls[0]!.args.p_readings as RpcReading[];
+    expect(sent.map((x) => [x.sensor_id, x.temperature_c, x.eco2_ppm])).toEqual([
+      ["S1", 3, null],
+      ["S2", 4, null],
+      ["S3", 5, 600],
+    ]);
+  });
+
   it("범위 밖 기온은 저장하지 않고 out_of_range로 센다", async () => {
     const r = await runSync(adapter([{ sensorId: "S3", temperatureC: 80, eco2Ppm: null, measuredAt: "2026-12-01T02:59:00Z" }], ZERO), state.fake.client, NOW);
     expect(r).toEqual({ ok: true, inserted: 0, dropped: { ...ZERO, out_of_range: 1 } });

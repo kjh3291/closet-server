@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/errors";
 import {
   collectionBody,
+  feedbackBody,
+  rewardCreateBody,
   parse,
   parseBody,
   parseQuery,
@@ -146,5 +148,35 @@ describe("쿼리·본문 도우미", () => {
   it("JSON이 아닌 본문은 400 INVALID_FIELD", async () => {
     const r = new Request("http://x", { method: "POST", body: "{not json" });
     await expect(parseBody(r, profileBody)).rejects.toMatchObject({ code: "INVALID_FIELD", status: 400 });
+  });
+});
+
+describe("A7 체감 피드백 feel_temp_c (DB numeric(5,2) 한도)", () => {
+  const base = { feel: "OK", band: "B3" };
+  it("±999.99까지는 받는다", () => {
+    for (const v of [999.99, -999.99, 0, 1.6]) expect(ok(feedbackBody, { ...base, feel_temp_c: v })).toBe(true);
+  });
+  it("반올림하면 1000이 되는 값부터는 400 (예전에는 DB 오류로 500)", () => {
+    for (const v of [999.995, 1000, -1000, 1e6]) expect(ok(feedbackBody, { ...base, feel_temp_c: v })).toBe(false);
+  });
+});
+
+describe("문자열의 NUL(\\u0000)은 400 (예전에는 DB 오류로 500)", () => {
+  it("A6 sensor_id", () => {
+    expect(ok(collectionBody, { ...collection, sensor_id: "S1\u0000" })).toBe(false);
+  });
+  it("A9 item_id (null은 그대로 허용)", () => {
+    expect(ok(wearingBody, { slot: "TOP", item_id: "knit\u0000" })).toBe(false);
+    expect(ok(wearingBody, { slot: "TOP", item_id: null })).toBe(true);
+  });
+  it("A14 message", () => {
+    const base = { request_id: collection.request_id, request_type: "COLD_SENSITIVE" };
+    expect(ok(requestBody, { ...base, message: "a\u0000b" })).toBe(false);
+    expect(ok(requestBody, { ...base, message: "추워요" })).toBe(true);
+  });
+  it("B5 품목 이름", () => {
+    const reward = { name: "아침밥", cost: 1000, stock: 50, valid_days: 7, active: true };
+    expect(ok(rewardCreateBody, reward)).toBe(true);
+    expect(ok(rewardCreateBody, { ...reward, name: "아침\u0000밥" })).toBe(false);
   });
 });

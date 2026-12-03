@@ -33,9 +33,19 @@ const requestOffset = z
   .min(-1)
   .max(1)
   .refine((v) => Number.isInteger(v * 2), { message: "0.5 단위여야 합니다" });
+/**
+ * 문자열 공통: NUL(\u0000)은 거절한다. Postgres text가 NUL을 받지 못해 DB 오류(500)가 되기 때문이다.
+ * 다른 검사(min·trim·길이)는 이 뒤에 붙인다.
+ */
+const text = () => z.string().refine((s) => !s.includes("\u0000"), { message: "NUL 문자는 쓸 수 없습니다" });
 /** Postgres char_length와 같게 코드 포인트 수로 센다 (이모지 1개 = 1자) */
 const maxChars = (n: number) =>
-  z.string().refine((s) => [...s].length <= n, { message: `${n}자 이하여야 합니다` });
+  text().refine((s) => [...s].length <= n, { message: `${n}자 이하여야 합니다` });
+/**
+ * numeric(5, 2) 칸에 들어갈 수 있는 수. 소수 셋째 자리에서 반올림되므로 ±999.995부터는 1000.00이 되어 DB 오류(500)가 난다.
+ * 의미상 범위가 아니라 저장 한도만 막는다(명세에 범위가 없다).
+ */
+const numeric52 = finite.refine((v) => Math.abs(v) < 999.995, { message: "절댓값이 1000보다 작아야 합니다" });
 
 // 쿼리 문자열 → 값
 const queryNumber = z
@@ -76,7 +86,7 @@ export const recommendationQuery = z
 /** A6 POST /v1/collections — 앱이 보내는 lab_sent 등 모르는 필드는 버린다 */
 export const collectionBody = z.object({
   request_id: requestId,
-  sensor_id: z.string().min(1),
+  sensor_id: text().min(1),
   temperature_c: finite, // 범위(-30~50)는 6단계 OUT_OF_RANGE
   eco2_ppm: int.min(0),
   measured_at: z.iso.datetime({ offset: true }), // 시각 검사는 7단계 STALE_PACKET
@@ -96,13 +106,13 @@ export const COLLECTION_RULES = {
 export const feedbackBody = z.object({
   feel: Feel,
   band: Band,
-  feel_temp_c: finite,
+  feel_temp_c: numeric52,
 });
 
 /** A9 PUT /v1/closet/wearing — item_id null이면 그 칸을 비운다 (키 자체는 필수) */
 export const wearingBody = z.object({
   slot: Slot,
-  item_id: z.string().min(1).nullable(),
+  item_id: text().min(1).nullable(),
 });
 
 /** A10 GET /v1/points?limit */
@@ -134,7 +144,7 @@ export const adminUsersQuery = z.object({
 export const userIdPath = z.object({ id: z.uuid() });
 
 const rewardFields = {
-  name: z.string().trim().min(1),
+  name: text().trim().min(1),
   cost: int.min(1),
   stock: int.min(0),
   valid_days: int.min(1),
@@ -179,7 +189,7 @@ export const requestRulePatchBody = z
     delta_c: requestOffset.optional(),
     weekly_limit: int.min(0).optional(),
     auto_apply: z.boolean().optional(),
-    guide_text: z.string().trim().min(1).optional(),
+    guide_text: text().trim().min(1).optional(),
   })
   .refine((o) => Object.values(o).some((v) => v !== undefined), { message: "바꿀 항목이 없습니다" });
 
