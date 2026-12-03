@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { db } from "@/lib/db";
 import { ApiError } from "@/lib/errors";
 import { pointSumsOf } from "@/lib/points";
-import type { BmiBand } from "@/lib/feel";
+import type { BmiBand } from "@/recommend";
 import type { DataFrom, SensorWithLatest } from "./sensors";
 
 function fail(where: string, error: unknown): never {

@@ -123,7 +123,7 @@ describe("A4 GET /v1/recommendation", () => {
       { slot: "BOTTOM", item_id: "pants_slacks_01", name: "슬랙스", owned: true },
       { slot: "ACC", item_id: "scarf_gray_01", name: "회색 목도리", owned: true },
     ]);
-    expect(typeof body.message).toBe("string");
+    expect(body.message).toBe("아침저녁으로 쌀쌀해요. 코트에 목도리를 챙겨요."); // openapi A4 예시
   });
 
   it("300m 밖뿐이면 CAMPUS_MEDIAN", async () => {
@@ -170,6 +170,7 @@ describe("A4 GET /v1/recommendation", () => {
     expect(body.feel_temp_c).toBeNull();
     expect(body.band).toBeNull();
     expect(body.outfit).toBeNull();
+    expect(body.message).toBe("지금은 주변 기온 정보가 없어요. 잠시 후 다시 확인해 주세요.");
     expect(q.allClothes).not.toHaveBeenCalled();
   });
 
@@ -183,7 +184,7 @@ describe("A4 GET /v1/recommendation", () => {
     expect(body.band).toBe(band);
   });
 
-  it("선호 스타일이 없는 구간이면 아무 아우터, 맞는 소품이 없으면 null·owned false", async () => {
+  it("선호 스타일 아우터가 구간에 없으면 기본 순서(MINIMAL 먼저), 맞는 소품이 없으면 null·owned false", async () => {
     vi.mocked(auth.requireUser).mockResolvedValue(user({ bmi_band: "NORMAL", feedback_offset_c: 0, styles: ["STREET"] }));
     vi.mocked(q.activeSensorsWithLatest).mockResolvedValue([sensor("S1", BASE.lat, 7)]); // B4
     const body = await (await A4.GET(req(url()))).json();
@@ -198,6 +199,18 @@ describe("A4 GET /v1/recommendation", () => {
     vi.mocked(q.activeSensorsWithLatest).mockResolvedValue([sensor("S1", BASE.lat, 3)]);
     const body = await (await A4.GET(req(url()))).json();
     expect(body.outfit[0].item_id).toBe("padding_light_01");
+  });
+
+  it("선호 스타일이 없으면 id 순이 아니라 MINIMAL·CASUAL·STREET·SPORTY 순으로 고른다", async () => {
+    vi.mocked(auth.requireUser).mockResolvedValue(user({ bmi_band: "NORMAL", feedback_offset_c: 0, styles: [] }));
+    vi.mocked(q.allClothes).mockResolvedValue([
+      { id: "cardigan_thin_01", name: "얇은 가디건", slot: "OUTER", style: "CASUAL", bands: ["B5", "B6"] },
+      { id: "jacket_tailored_01", name: "테일러드 재킷", slot: "OUTER", style: "MINIMAL", bands: ["B5", "B6"] },
+    ]);
+    vi.mocked(q.activeSensorsWithLatest).mockResolvedValue([sensor("S1", BASE.lat, 12)]); // B5
+    const body = await (await A4.GET(req(url()))).json();
+    expect(body.band).toBe("B5");
+    expect(body.outfit[0]).toEqual({ slot: "OUTER", item_id: "jacket_tailored_01", name: "테일러드 재킷", owned: false });
   });
 
   it("lat만 보내면 400 INVALID_FIELD", async () => {

@@ -1,7 +1,7 @@
 // 센서 상태·기준 센서 고르기 (A4 추천, A5 지도). DB를 부르지 않는 순수 계산만 둔다.
 // 규칙: 설계 3.5 "기준 센서 기온", openapi SensorFreshness·Recommendation.source
 
-import { round2 } from "@/lib/feel";
+import { round2 } from "@/lib/round";
 import { toIsoUtc } from "@/lib/time";
 
 /** 측정 후 이 시간 안이면 FRESH (설계 3.5 "측정 후 1시간 이내") */

@@ -41,7 +41,7 @@ begin
   u := (res->'body'->>'user_id')::uuid;
   perform pg_temp.ok('create_user_status_201', (res->>'status')::int = 201, res::text);
   perform pg_temp.ok('create_user_default_items',
-    res->'body'->'default_items' = '["coat_basic_01","knit_basic_01","pants_slacks_01","scarf_gray_01"]'::jsonb,
+    res->'body'->'default_items' = '["coat_wool_01","knit_basic_01","pants_slacks_01","scarf_gray_01"]'::jsonb,
     res::text);
   perform pg_temp.ok('create_user_body_keys',
     (select array_agg(k order by k) from jsonb_object_keys(res->'body') k) = array['default_items', 'user_id'], res::text);
@@ -52,6 +52,45 @@ begin
      where w.user_id = u and c.is_default) = 4);
 exception when others then
   perform pg_temp.ok('block_create_user', false, sqlerrm);
+end $$;
+
+-- ───────────────────────── 의복·쿠폰 기본 데이터 (20261203000200_clothes_rewards.sql) ─────────────────────────
+do $$
+declare
+  v_ok boolean;
+begin
+  perform pg_temp.ok('clothes_22', (select count(*) from public.clothes) = 22);
+  perform pg_temp.ok('clothes_4_defaults',
+    (select array_agg(id order by id) from public.clothes where is_default)
+      = array['coat_wool_01', 'knit_basic_01', 'pants_slacks_01', 'scarf_gray_01']);
+  perform pg_temp.ok('clothes_milestones_5_10_20',
+    (select jsonb_object_agg(milestone, id) from public.clothes where milestone is not null)
+      = '{"5": "padding_short_01", "10": "beanie_knit_01", "20": "padding_long_01"}'::jsonb,
+    (select jsonb_object_agg(milestone, id)::text from public.clothes where milestone is not null));
+  perform pg_temp.ok('clothes_old_seed_gone', not exists (select 1 from public.clothes where id = 'coat_basic_01'));
+  perform pg_temp.ok('rewards_breakfast_once',
+    (select count(*) from public.rewards where name = '학생식당 아침밥' and cost = 1000 and valid_days = 7) = 1);
+
+  -- 아우터는 COMMON이 아니고, 상의·하의·소품은 COMMON이어야 한다
+  begin
+    insert into public.clothes (id, name, slot, style) values ('t_outer_common', '시험', 'OUTER', 'COMMON');
+    v_ok := false;
+    delete from public.clothes where id = 't_outer_common';
+  exception when check_violation then
+    v_ok := sqlerrm like '%clothes_style_by_slot_check%';
+  end;
+  perform pg_temp.ok('clothes_check_outer_not_common', v_ok);
+
+  begin
+    insert into public.clothes (id, name, slot, style) values ('t_top_casual', '시험', 'TOP', 'CASUAL');
+    v_ok := false;
+    delete from public.clothes where id = 't_top_casual';
+  exception when check_violation then
+    v_ok := sqlerrm like '%clothes_style_by_slot_check%';
+  end;
+  perform pg_temp.ok('clothes_check_top_common', v_ok);
+exception when others then
+  perform pg_temp.ok('block_clothes_data', false, sqlerrm);
 end $$;
 
 -- ───────────────────────── A6 fn_save_collection: 적립·재시도·1시간·하루 한도·404 ─────────────────────────
