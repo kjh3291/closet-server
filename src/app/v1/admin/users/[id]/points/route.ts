@@ -3,10 +3,9 @@
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { ApiError, handle, json } from "@/lib/errors";
-import { toIsoUtc } from "@/lib/time";
 import { parse, userIdPath } from "@/lib/validate";
-import { checkError, fetchAll, num } from "@/lib/admin2/query";
-import { describeLedger, type LedgerRow } from "@/lib/admin2/point-description";
+import { checkError, fetchAll } from "@/lib/admin2/query";
+import { historyEntries, type LedgerRow } from "@/lib/point-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,19 +30,11 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
         .range(from, to),
     "B3 point_ledger",
   );
-  const rows = raw.map((r) => ({ ...r, id: num(r.id), amount: num(r.amount) }));
-  const descriptions = await describeLedger(supabase, rows);
+  const history = await historyEntries(supabase, raw);
 
   return json(200, {
     user_id: id,
-    balance: rows.reduce((s, r) => s + r.amount, 0),
-    // ref_id는 명세상 선택 필드라 넣지 않는다(관리자 화면은 설명만 쓴다)
-    history: rows.map((r, i) => ({
-      id: r.id,
-      amount: r.amount,
-      reason: r.reason,
-      description: descriptions[i]!,
-      created_at: toIsoUtc(r.created_at),
-    })),
+    balance: history.reduce((sum, h) => sum + h.amount, 0),
+    history,
   });
 });

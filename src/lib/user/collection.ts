@@ -1,6 +1,6 @@
 // A6 같은 request_id 재전송 판단 (설계 3.6 2단계). 라우트 파일은 Next.js 규칙상 핸들러 외 export를 둘 수 없어 따로 둔다.
 
-import { round2 } from "@/lib/feel";
+import { round2 } from "@/lib/round";
 import type { StoredCollection } from "./queries";
 
 /** 저장된 수집과 이번 요청이 같은 내용인가 (값으로 비교. 형식이 틀린 값은 다르다고 본다) */

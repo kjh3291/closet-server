@@ -45,7 +45,10 @@ export const STATUS: Record<ErrorCode, number> = {
   INTERNAL: 500,
 };
 
-/** 기본 안내 문구. 앱 화면에 그대로 보일 수 있으므로 사용자에게 하는 말로 쓴다 */
+/**
+ * 기본 안내 문구. 앱 화면에 그대로 보일 수 있으므로 사용자에게 하는 말로 쓴다.
+ * DB 함수가 같은 코드를 돌려줄 때와 문구가 같아야 한다(tests/unit/errors.test.ts가 마이그레이션과 비교).
+ */
 export const DEFAULT_MESSAGE: Record<ErrorCode, string> = {
   INVALID_FIELD: "요청 형식이 올바르지 않습니다",
   OUT_OF_RANGE: "측정값이 허용 범위를 벗어났습니다",
@@ -54,12 +57,12 @@ export const DEFAULT_MESSAGE: Record<ErrorCode, string> = {
   FORBIDDEN: "권한이 없습니다",
   UNKNOWN_SENSOR: "등록되지 않은 센서입니다",
   NOT_FOUND: "찾을 수 없습니다",
-  REQUEST_ID_CONFLICT: "같은 요청 번호로 다른 내용이 왔습니다",
+  REQUEST_ID_CONFLICT: "같은 요청 번호로 다른 내용을 보냈습니다",
   FEEDBACK_ALREADY_DONE: "오늘은 이미 피드백을 보냈어요",
   INSUFFICIENT_POINTS: "포인트가 부족해요",
-  OUT_OF_STOCK: "남은 수량이 없어요",
-  REQUEST_LIMIT_EXCEEDED: "이번 주 요청 횟수를 모두 썼어요",
-  REQUEST_DISABLED: "지금은 이 요청을 받지 않아요",
+  OUT_OF_STOCK: "지금은 교환할 수 없는 품목이에요",
+  REQUEST_LIMIT_EXCEEDED: "이번 주 요청 횟수를 다 썼어요",
+  REQUEST_DISABLED: "지금은 받지 않는 요청이에요",
   REQUEST_ALREADY_REVIEWED: "이미 처리된 요청입니다",
   SENSOR_READ_FAIL: "센서 값을 읽지 못했어요. 다시 시도해 주세요",
   WEAK_SIGNAL: "센서에 더 가까이 가 주세요",

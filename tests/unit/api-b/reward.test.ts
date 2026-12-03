@@ -56,10 +56,10 @@ describe("A10 GET /v1/points", () => {
     expect(r.status).toBe(200);
     expect(r.body.balance).toBe(-280);
     expect(r.body.history).toEqual([
-      { id: 4, amount: -500, reason: "REDEEM", description: "단종 품목 교환", created_at: "2026-11-13T01:00:00Z" },
-      { id: 3, amount: 100, reason: "COLLECT", description: "중앙도서관 센서 수집", created_at: "2026-11-12T01:00:00Z" },
-      { id: 2, amount: 20, reason: "FEEDBACK", description: "체감 피드백", created_at: "2026-11-11T01:00:00Z" },
-      { id: 1, amount: 100, reason: "COLLECT", description: "사회과학대 입구 센서 수집", created_at: "2026-11-10T01:00:00Z" },
+      { id: 4, amount: -500, reason: "REDEEM", description: "단종 품목 교환", ref_id: K1, created_at: "2026-11-13T01:00:00Z" },
+      { id: 3, amount: 100, reason: "COLLECT", description: "중앙도서관 센서 수집", ref_id: C2, created_at: "2026-11-12T01:00:00Z" },
+      { id: 2, amount: 20, reason: "FEEDBACK", description: "체감 피드백", ref_id: "f1", created_at: "2026-11-11T01:00:00Z" },
+      { id: 1, amount: 100, reason: "COLLECT", description: "사회과학대 입구 센서 수집", ref_id: C1, created_at: "2026-11-10T01:00:00Z" },
     ]);
   });
 
@@ -103,7 +103,7 @@ describe("A10 GET /v1/points", () => {
     }
   });
 
-  it("잔액은 1000행이 넘어도 끝까지 더한다", async () => {
+  it("잔액은 원장이 1000행을 넘어도 전체 합계(DB 함수 fn_point_balances)", async () => {
     state.fake!.tables.point_ledger = Array.from({ length: 2500 }, (_, i) => ({
       id: i + 1,
       user_id: USER_ID,
@@ -114,6 +114,53 @@ describe("A10 GET /v1/points", () => {
     }));
     const r = await read(await points(get("/v1/points?limit=1")));
     expect(r.body.balance).toBe(2500);
+  });
+
+  it("ref_id가 없는 행은 null로 내보낸다(명세 nullable)", async () => {
+    state.fake!.tables.point_ledger = [
+      { id: 9, user_id: USER_ID, amount: 20, reason: "FEEDBACK", ref_id: null, created_at: "2026-11-11T01:00:00+00:00" },
+    ];
+    const r = await read(await points(get("/v1/points")));
+    expect(r.body.history).toEqual([
+      { id: 9, amount: 20, reason: "FEEDBACK", description: "체감 피드백", ref_id: null, created_at: "2026-11-11T01:00:00Z" },
+    ]);
+  });
+
+  it("내역이 limit 안에 다 들어오면 잔액은 내역 합이고 DB 함수를 부르지 않는다(내역과 항상 일치)", async () => {
+    const r = await read(await points(get("/v1/points")));
+    const sum = (r.body.history as { amount: number }[]).reduce((a, h) => a + h.amount, 0);
+    expect(r.body.balance).toBe(sum);
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(0);
+  });
+
+  it("내역이 잘리면(받은 행 < 전체 행) DB 함수로 전체 합계", async () => {
+    await points(get("/v1/points?limit=2"));
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(1);
+  });
+
+  it("내역 수가 limit과 딱 같아도 전체를 다 받았으면 내역 합(DB 함수 안 부름)", async () => {
+    const all = (state.fake!.tables.point_ledger ?? []).filter((r) => r.user_id === USER_ID).length;
+    const r = await read(await points(get(`/v1/points?limit=${all}`)));
+    const sum = (r.body.history as { amount: number }[]).reduce((a, h) => a + h.amount, 0);
+    expect((r.body.history as unknown[]).length).toBe(all);
+    expect(r.body.balance).toBe(sum);
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(0);
+  });
+
+  it("max_rows가 limit보다 작아 내역이 잘려 와도 잔액은 전체 합계(DB 함수)", async () => {
+    state.fake!.tables.point_ledger = Array.from({ length: 5 }, (_, i) => ({
+      id: i + 1,
+      user_id: USER_ID,
+      amount: 10,
+      reason: "FEEDBACK",
+      ref_id: null,
+      created_at: `2026-11-0${i + 1}T00:00:00+00:00`,
+    }));
+    state.fake!.maxRows = 3; // limit 50보다 작다 → 3행만 오지만 끝이 아니다
+    const r = await read(await points(get("/v1/points?limit=50")));
+    expect((r.body.history as unknown[]).length).toBe(3);
+    expect(r.body.balance).toBe(50);
+    expect(state.fake!.callsTo("rpc:fn_point_balances")).toBe(1);
   });
 
   it("내역이 없으면 0과 빈 배열", async () => {

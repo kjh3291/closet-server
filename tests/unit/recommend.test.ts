@@ -155,6 +155,15 @@ describe("recommend — 의복 선택 (설계 3.5)", () => {
     expect(ids("B3", [], noMinimal)[0]).toBe("fleece_basic_01");
   });
 
+  it("아우터 스타일이 4종 중 어디에도 없으면(데이터 실수) id 순 첫 번째 아우터를 고른다", () => {
+    const odd: Cloth[] = [
+      { id: "coat_odd_02", name: "이상한 코트 2", slot: "OUTER", style: "COMMON", bands: ["B3"] },
+      { id: "coat_odd_01", name: "이상한 코트 1", slot: "OUTER", style: "COMMON", bands: ["B3"] },
+      ...DESIGN_CLOTHES.filter((c) => c.slot !== "OUTER"),
+    ];
+    expect(ids("B3", ["MINIMAL"], odd)[0]).toBe("coat_odd_01");
+  });
+
   it("맞는 아우터가 하나도 없으면 아우터도 비운다", () => {
     const noOuter = DESIGN_CLOTHES.filter((c) => c.slot !== "OUTER");
     expect(ids("B3", ["MINIMAL"], noOuter)[0]).toBeNull();
