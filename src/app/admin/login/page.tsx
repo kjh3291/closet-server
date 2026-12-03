@@ -7,6 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConfigError, Field, Notice } from "../_components/ui";
+import { signOutLocal } from "../_lib/api";
 import { missingPublicEnv, supabase } from "../_lib/supabase";
 
 export default function LoginPage() {
@@ -34,12 +35,22 @@ export default function LoginPage() {
     setError(null);
     try {
       const { data, error: authError } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-      if (authError || !data.user) {
+      if (authError) {
+        // signInWithPassword는 통신 실패도 error로 돌려준다. 400(잘못된 이메일·비밀번호)만 비밀번호 오류로 안내한다
+        setError(
+          authError.status === 400
+            ? "이메일 또는 비밀번호가 맞지 않아요"
+            : "로그인 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요",
+        );
+        return;
+      }
+      if (!data.user) {
         setError("이메일 또는 비밀번호가 맞지 않아요");
         return;
       }
       if (data.user.app_metadata?.role !== "admin") {
-        await supabase().auth.signOut();
+        // 관리자 역할이 없는 Supabase 계정(지금은 없음, 역할을 빠뜨린 계정 대비). 이 브라우저의 세션만 지운다
+        await signOutLocal();
         setError("관리자 권한이 없는 계정이에요");
         return;
       }

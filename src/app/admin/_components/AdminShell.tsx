@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { signOutLocal } from "../_lib/api";
 import { missingPublicEnv, supabase } from "../_lib/supabase";
 import { ConfigError } from "./ui";
 
@@ -55,7 +56,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   async function logout() {
-    await supabase().auth.signOut();
+    // 공용 관리자 계정이라 이 PC의 세션만 끝낸다 (다른 PC는 로그인 유지)
+    await signOutLocal();
     router.replace("/admin/login");
   }
 

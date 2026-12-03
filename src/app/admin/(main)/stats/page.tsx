@@ -4,6 +4,7 @@
 // 구간별 체감 피드백(COLD/OK/HOT) 분포. 테스트 계정은 서버가 제외한다. 그래프 없이 표로만.
 
 import { useState } from "react";
+import { MAX_STATS_DAYS, dateRange } from "@/lib/admin2/stats";
 import { Field, LoadState, Notice, PageHeader } from "../../_components/ui";
 import { useApi } from "../../_lib/api";
 import { FEEDBACK_KINDS, addDays, feedbackByBand, sumFeedback, todayKst } from "../../_lib/format";
@@ -20,7 +21,8 @@ export default function StatsPage() {
   const [rangeError, setRangeError] = useState<string | null>(null);
 
   const { data, error, loading, reload } = useApi<StatsResponse>(`/v1/admin/stats?from=${range.from}&to=${range.to}`);
-  const daily = data?.daily ?? [];
+  // 새 기간 조회가 실패하면 이전 기간의 표를 숨긴다 (새 기간 결과로 오해하지 않게)
+  const daily = error ? [] : (data?.daily ?? []);
   const bands = feedbackByBand(daily);
   const totals = daily.reduce(
     (acc, d) => ({
@@ -38,6 +40,11 @@ export default function StatsPage() {
     }
     if (from > to) {
       setRangeError("시작일이 종료일보다 늦어요");
+      return;
+    }
+    // 서버(B7)도 같은 기준으로 400을 주지만, 보내기 전에 먼저 막는다
+    if (dateRange(from, to).length > MAX_STATS_DAYS) {
+      setRangeError(`기간은 최대 ${MAX_STATS_DAYS}일까지 볼 수 있어요`);
       return;
     }
     setRangeError(null);

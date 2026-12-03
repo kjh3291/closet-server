@@ -31,14 +31,19 @@ export default function RequestsPage() {
     e.preventDefault();
     if (!target) return;
     const { item, decision } = target;
-    let alreadyReviewed = false;
+    // 목록이 이미 바뀐 경우: 오류로 남기지 않고 창을 닫은 뒤 목록을 새로 불러온다
+    let stale: "reviewed" | "missing" | null = null;
     const res = await action.run(async () => {
       try {
         return await adminFetch<ReviewResponse>(`/v1/admin/requests/${item.id}/review`, { method: "POST", body: { decision } });
       } catch (err) {
-        // 다른 관리자가 먼저 처리한 경우: 오류로 남기지 않고 목록을 새로 불러온다
-        if (toApiError(err).code === "REQUEST_ALREADY_REVIEWED") {
-          alreadyReviewed = true;
+        const apiErr = toApiError(err);
+        if (apiErr.code === "REQUEST_ALREADY_REVIEWED") {
+          stale = "reviewed"; // 409: 다른 관리자가 먼저 처리함
+          return undefined;
+        }
+        if (apiErr.status === 404) {
+          stale = "missing"; // 404: 요청이 없어짐
           return undefined;
         }
         throw err;
@@ -52,8 +57,10 @@ export default function RequestsPage() {
             ? `요청 ${res.id}번을 승인했어요. 이 사용자의 맞춤 요청 보정값은 이제 ${formatOffset(res.request_offset_c)}예요`
             : `요청 ${res.id}번을 반려했어요`,
       });
-    } else if (alreadyReviewed) {
+    } else if (stale === "reviewed") {
       setResult({ kind: "error", text: `요청 ${item.id}번은 이미 처리됐어요. 목록을 새로 불러왔어요` });
+    } else if (stale === "missing") {
+      setResult({ kind: "error", text: `요청 ${item.id}번을 찾을 수 없어요. 목록을 새로 불러왔어요` });
     } else {
       return; // 그 밖의 오류는 확인 창 안에 보여 준다
     }

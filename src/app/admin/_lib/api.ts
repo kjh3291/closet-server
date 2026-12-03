@@ -24,6 +24,20 @@ export function toApiError(e: unknown): AdminApiError {
   return new AdminApiError(0, "NETWORK", "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요");
 }
 
+/**
+ * 이 브라우저의 세션만 지운다(scope: "local").
+ * 관리자 계정을 여러 PC가 같이 쓰므로 기본값(global)으로 지우면 다른 PC의 세션까지 끝난다.
+ * 401을 받았을 때 세션을 지우지 않고 로그인 화면으로만 보내면, 로그인 화면이 남은 세션을 보고
+ * 다시 /admin으로 보내서 두 화면을 계속 오가게 된다. 그래서 이동 전에 반드시 이 함수를 부른다.
+ */
+export async function signOutLocal(): Promise<void> {
+  try {
+    await supabase().auth.signOut({ scope: "local" });
+  } catch {
+    // 지우기에 실패해도 로그인 화면으로는 보낸다
+  }
+}
+
 type Method = "GET" | "POST" | "PATCH";
 
 export async function adminFetch<T>(path: string, options: { method?: Method; body?: unknown } = {}): Promise<T> {
@@ -77,7 +91,7 @@ export function useApi<T>(path: string | null) {
         if (!alive) return;
         const err = toApiError(e);
         if (err.status === 401) {
-          router.replace("/admin/login");
+          void signOutLocal().then(() => router.replace("/admin/login"));
           return;
         }
         setResult((prev) => ({ key, data: prev?.data, error: err }));
@@ -112,6 +126,7 @@ export function useAction() {
       } catch (e) {
         const err = toApiError(e);
         if (err.status === 401) {
+          await signOutLocal();
           router.replace("/admin/login");
           return undefined;
         }
