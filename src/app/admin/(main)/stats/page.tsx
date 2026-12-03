@@ -143,7 +143,8 @@ export default function StatsPage() {
                 <tbody>
                   {bands.map((b) => (
                     <tr key={b.band}>
-                      <td>{b.band}</td>
+                      {/* band-b1~b6: admin.css의 구간 색(#31) */}
+                      <td className={`band band-${b.band.toLowerCase()}`}>{b.band}</td>
                       {FEEDBACK_KINDS.map((k) => (
                         <td key={k} className="num">
                           {b.counts[k]}
