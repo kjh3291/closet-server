@@ -9,3 +9,7 @@ build/
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Supabase CLI가 link·start 때 만드는 PC별 설정 (커밋하지 않음)
+supabase/.temp/
+supabase/.branches/
