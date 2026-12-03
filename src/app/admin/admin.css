@@ -357,6 +357,32 @@
   color: var(--admin-danger);
   font-weight: 600;
 }
+.admin-table .nowrap {
+  white-space: nowrap;
+}
+
+/* ── 기온 구간 (M5 구간 칸: band band-b1~b6) ─────────────── */
+.band {
+  color: var(--admin-band-color, var(--admin-text));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.band::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+.band-b1 { --admin-band-color: var(--admin-band-1); }
+.band-b2 { --admin-band-color: var(--admin-band-2); }
+.band-b3 { --admin-band-color: var(--admin-band-3); }
+.band-b4 { --admin-band-color: var(--admin-band-4); }
+.band-b5 { --admin-band-color: var(--admin-band-5); }
+.band-b6 { --admin-band-color: var(--admin-band-6); }
 
 /* ── 상태 배지 (Badge variant) ──────────────────────────── */
 .badge {
