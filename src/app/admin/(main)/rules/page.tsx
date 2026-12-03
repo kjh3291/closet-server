@@ -90,7 +90,7 @@ export default function RulesPage() {
                   <td>{r.enabled ? <Badge variant="on">사용</Badge> : <Badge variant="off">사용 안 함</Badge>}</td>
                   <td className="num">{formatOffset(r.delta_c)}</td>
                   <td className="num">{r.weekly_limit}회</td>
-                  <td>{r.auto_apply ? "자동 반영" : "운영자 검토"}</td>
+                  <td className="nowrap">{r.auto_apply ? "자동 반영" : "운영자 검토"}</td>
                   <td>{r.guide_text}</td>
                   <td>
                     {formatDateTime(r.updated_at)}
