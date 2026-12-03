@@ -6,12 +6,13 @@
 
 insert into public.sensors (id, name, building, lat, lng, active) values
   -- 12/2 경원님 요청: A6 먼저 확인할 시험 센서. 좌표는 임시(openapi 예시 위치) — 실제 위치를 받으면 바꾼다
-  ('S901', '테스트 센서 1', NULL, 36.6283, 127.4562, true)
-  -- 실제 BLE 센서 ID는 패킷 확인 후 경원님이 공유 → 아래 형식으로 추가
-  -- ,('S12', '표시 이름', '건물', 위도, 경도, true)
+  ('S901', '테스트 센서 1', NULL, 36.6283, 127.4562, true),
+  -- 12/3 경원님 요청: 실제 연구실 센서(sensor 15). 좌표는 연구실 최신값 API 응답 값. 실제 서버에는 12/3 등록함
+  ('S15', '사회과학대 입구', NULL, 36.62974, 127.456406, true)
+  -- 다른 실제 센서도 같은 형식으로 추가: ,('S12', '표시 이름', '건물', 위도, 경도, true)
 on conflict (id) do update
   set name = excluded.name, building = excluded.building,
       lat = excluded.lat, lng = excluded.lng, active = excluded.active;
 
 -- 확인
-select id, name, building, lat, lng, active from public.sensors where id = 'S901' order by id;
+select id, name, building, lat, lng, active from public.sensors where id in ('S901', 'S15') order by id;
