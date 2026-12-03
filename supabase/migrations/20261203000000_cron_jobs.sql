@@ -5,7 +5,8 @@
 --
 -- C1(연구실 동기화, 매분)은 여기서 예약하지 않는다. 지금 서버의 연구실 어댑터(src/lib/jobs/sync-adapter.ts)는
 -- 임시 구현이라 항상 실패하므로, 예약하면 Vault 값을 넣는 순간 매분 500이 쌓인다.
--- C1은 src/sync(서종혁) 연결 PR에서 같은 함수로 예약한다. 예약 SQL 예시:
+-- C1은 src/sync(서종혁) 연결 PR 병합 → Vercel 연구실 환경 변수 입력 → C1 한 번 직접 호출로 확인한 뒤,
+-- 별도 PR에서 같은 함수로 예약한다(closet-project#7 2번). 예약 SQL 예시:
 --   select cron.schedule('closet-sync', '* * * * *',
 --     $job$ select private.call_closet_job('/internal/jobs/sync', 30000) $job$);
 --
