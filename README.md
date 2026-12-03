@@ -12,9 +12,9 @@ API 명세 기준: [`closet-project/api/openapi.yaml`](https://github.com/kjh329
 | `src/recommend/` | 구간 판정, 체감 보정, 의복 선택 (순수 함수) | 서종혁 |
 | `src/sync/` | 연구실 서버 조회, 전처리 | 서종혁 |
 | `src/lib/` | 인증, DB 연결, 공통 에러 | 박성호 |
-| `data/clothes.json` | 의복 ID·스타일·구간 (앱 이미지 파일명과 같음) | 서종혁 |
-| `supabase/migrations/` | 테이블, DB 함수 6개 (`fn_create_user`, `fn_save_collection`, `fn_feedback`, `fn_redeem`, `fn_request`, `fn_review_request`) | 박성호 |
-| `supabase/seed.sql` | 센서 34곳, 의복, 쿠폰 품목, 테스트 계정 | 박성호 |
+| `data/clothes.json` | 의복 ID·스타일·구간 (앱 이미지 파일명과 같음). DB에는 마이그레이션 `20261203000200_clothes_rewards.sql`로 들어간다 — json을 고치면 새 마이그레이션도 만든다 | 서종혁 |
+| `supabase/migrations/` | 테이블, DB 함수 6개 (`fn_create_user`, `fn_save_collection`, `fn_feedback`, `fn_redeem`, `fn_request`, `fn_review_request`), 서비스에 꼭 필요한 데이터(의복 22벌, 쿠폰 품목, 맞춤 요청 기준) | 박성호 |
+| `supabase/seed.sql` | 로컬 개발용 데이터 (센서 34곳, 테스트 계정). `db push`는 넣지 않는다 | 박성호 |
 | `tests/` | 추천·검증·중복 적립 테스트 | 박성호·서종혁 |
 
 ## 지켜야 할 것

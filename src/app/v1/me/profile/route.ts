@@ -3,7 +3,7 @@
 
 import { requireUser } from "@/lib/auth";
 import { handle, json } from "@/lib/errors";
-import { bmiOffset } from "@/lib/feel";
+import { bmiOffset } from "@/recommend";
 import { updateProfile } from "@/lib/user/queries";
 import { parseBody, profileBody } from "@/lib/validate";
 

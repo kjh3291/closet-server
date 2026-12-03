@@ -146,9 +146,9 @@ describe("B3 사용자 포인트 내역", () => {
     expect(body.user_id).toBe(U1);
     expect(body.balance).toBe(50);
     expect(body.history).toEqual([
-      { id: 3, amount: -100, reason: "REDEEM", description: "학생식당 아침밥 교환", created_at: "2026-12-01T03:00:00Z" },
-      { id: 2, amount: 50, reason: "FEEDBACK", description: "체감 피드백", created_at: "2026-12-01T02:00:00Z" },
-      { id: 1, amount: 100, reason: "COLLECT", description: "사회과학대 입구 센서 수집", created_at: "2026-12-01T01:00:00Z" },
+      { id: 3, amount: -100, reason: "REDEEM", description: "학생식당 아침밥 교환", ref_id: CP1, created_at: "2026-12-01T03:00:00Z" },
+      { id: 2, amount: 50, reason: "FEEDBACK", description: "체감 피드백", ref_id: "fb-1", created_at: "2026-12-01T02:00:00Z" },
+      { id: 1, amount: 100, reason: "COLLECT", description: "사회과학대 입구 센서 수집", ref_id: C1, created_at: "2026-12-01T01:00:00Z" },
     ]);
   });
 

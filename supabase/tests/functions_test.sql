@@ -41,7 +41,7 @@ begin
   u := (res->'body'->>'user_id')::uuid;
   perform pg_temp.ok('create_user_status_201', (res->>'status')::int = 201, res::text);
   perform pg_temp.ok('create_user_default_items',
-    res->'body'->'default_items' = '["coat_basic_01","knit_basic_01","pants_slacks_01","scarf_gray_01"]'::jsonb,
+    res->'body'->'default_items' = '["coat_wool_01","knit_basic_01","pants_slacks_01","scarf_gray_01"]'::jsonb,
     res::text);
   perform pg_temp.ok('create_user_body_keys',
     (select array_agg(k order by k) from jsonb_object_keys(res->'body') k) = array['default_items', 'user_id'], res::text);
@@ -52,6 +52,45 @@ begin
      where w.user_id = u and c.is_default) = 4);
 exception when others then
   perform pg_temp.ok('block_create_user', false, sqlerrm);
+end $$;
+
+-- ───────────────────────── 의복·쿠폰 기본 데이터 (20261203000200_clothes_rewards.sql) ─────────────────────────
+do $$
+declare
+  v_ok boolean;
+begin
+  perform pg_temp.ok('clothes_22', (select count(*) from public.clothes) = 22);
+  perform pg_temp.ok('clothes_4_defaults',
+    (select array_agg(id order by id) from public.clothes where is_default)
+      = array['coat_wool_01', 'knit_basic_01', 'pants_slacks_01', 'scarf_gray_01']);
+  perform pg_temp.ok('clothes_milestones_5_10_20',
+    (select jsonb_object_agg(milestone, id) from public.clothes where milestone is not null)
+      = '{"5": "padding_short_01", "10": "beanie_knit_01", "20": "padding_long_01"}'::jsonb,
+    (select jsonb_object_agg(milestone, id)::text from public.clothes where milestone is not null));
+  perform pg_temp.ok('clothes_old_seed_gone', not exists (select 1 from public.clothes where id = 'coat_basic_01'));
+  perform pg_temp.ok('rewards_breakfast_once',
+    (select count(*) from public.rewards where name = '학생식당 아침밥' and cost = 1000 and valid_days = 7) = 1);
+
+  -- 아우터는 COMMON이 아니고, 상의·하의·소품은 COMMON이어야 한다
+  begin
+    insert into public.clothes (id, name, slot, style) values ('t_outer_common', '시험', 'OUTER', 'COMMON');
+    v_ok := false;
+    delete from public.clothes where id = 't_outer_common';
+  exception when check_violation then
+    v_ok := sqlerrm like '%clothes_style_by_slot_check%';
+  end;
+  perform pg_temp.ok('clothes_check_outer_not_common', v_ok);
+
+  begin
+    insert into public.clothes (id, name, slot, style) values ('t_top_casual', '시험', 'TOP', 'CASUAL');
+    v_ok := false;
+    delete from public.clothes where id = 't_top_casual';
+  exception when check_violation then
+    v_ok := sqlerrm like '%clothes_style_by_slot_check%';
+  end;
+  perform pg_temp.ok('clothes_check_top_common', v_ok);
+exception when others then
+  perform pg_temp.ok('block_clothes_data', false, sqlerrm);
 end $$;
 
 -- ───────────────────────── A6 fn_save_collection: 적립·재시도·1시간·하루 한도·404 ─────────────────────────
@@ -586,10 +625,11 @@ begin
     if not has_function_privilege('service_role', f, 'execute') then bad := bad || ' service_role-missing:' || f; end if;
   end loop;
   perform pg_temp.ok('grants_only_service_role', bad = '', bad);
-  -- 함수 6개 + 설정 1개 + C1 저장 함수 1개(20261202000100_sync_readings.sql) 말고 새 public 함수가 없다
-  -- (init의 보조 함수 2개 포함 10개). fn_save_lab_readings의 권한은 sync_readings_test.sql에서 본다
+  -- 함수 6개 + 설정 1개 + C1 저장 함수 1개(20261202000100_sync_readings.sql) + 잔액 집계 1개(20261203000100_point_balances.sql)
+  -- 말고 새 public 함수가 없다(init의 보조 함수 2개 포함 11개).
+  -- fn_save_lab_readings·fn_point_balances의 권한은 각자의 테스트 파일에서 본다. 정기 작업 함수는 private 스키마라 세지 않는다
   perform pg_temp.ok('function_count',
-    (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') = 10);
+    (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') = 11);
   -- 모든 fn_ 함수가 security invoker이고 search_path=''
   perform pg_temp.ok('functions_invoker_empty_search_path',
     (select bool_and(not p.prosecdef and p.proconfig @> array['search_path=""'])

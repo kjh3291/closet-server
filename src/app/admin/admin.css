@@ -1,0 +1,360 @@
+/*
+ * 관리자 웹 스타일 — 디자이너가 고치는 파일은 이것 하나다.
+ *
+ * - 지금 값은 "화면이 읽히는 정도"의 임시 뼈대다. 색·글꼴·간격은 시안에 맞춰 자유롭게 바꾼다.
+ * - 화면 코드(*.tsx)는 아래 클래스 이름만 쓴다. 클래스 이름을 바꾸거나 새로 필요하면 PR에서 알려 주세요.
+ * - 클래스 목록과 쓰이는 곳: src/app/admin/README.md
+ */
+
+/* ── 디자인 값 (여기만 바꿔도 전체가 바뀐다) ───────────────────── */
+:root {
+  --admin-font: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --admin-text: #1f2328;
+  --admin-muted: #656d76;
+  --admin-bg: #ffffff;
+  --admin-surface: #f6f8fa;
+  --admin-border: #d0d7de;
+  --admin-accent: #0969da;
+  --admin-accent-text: #ffffff;
+  --admin-danger: #cf222e;
+  --admin-success: #1a7f37;
+  --admin-warning: #9a6700;
+  --admin-radius: 6px;
+  --admin-gap: 16px;
+  --admin-max-width: 1200px;
+}
+
+/* ── 기본 ───────────────────────────────────────────────── */
+.admin-body {
+  margin: 0;
+  font-family: var(--admin-font);
+  color: var(--admin-text);
+  background: var(--admin-bg);
+}
+
+.admin-loading,
+.empty {
+  color: var(--admin-muted);
+  padding: var(--admin-gap) 0;
+}
+
+/* ── 상단 메뉴 (AdminShell) ─────────────────────────────── */
+.admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--admin-gap);
+  padding: 12px var(--admin-gap);
+  border-bottom: 1px solid var(--admin-border);
+}
+.admin-brand {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+.admin-nav-link {
+  padding: 6px 10px;
+  border-radius: var(--admin-radius);
+  color: inherit;
+  text-decoration: none;
+}
+.admin-nav-link[aria-current="page"] {
+  background: var(--admin-surface);
+  font-weight: 600;
+}
+.admin-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-account-email {
+  color: var(--admin-muted);
+}
+.admin-main {
+  max-width: var(--admin-max-width);
+  margin: 0 auto;
+  padding: var(--admin-gap);
+}
+
+/* ── 화면 제목 (PageHeader) ─────────────────────────────── */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--admin-gap);
+  margin-bottom: var(--admin-gap);
+}
+.page-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.page-description {
+  margin: 4px 0 0;
+  color: var(--admin-muted);
+}
+.page-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.section-title {
+  font-size: 1.1rem;
+  margin: calc(var(--admin-gap) * 1.5) 0 8px;
+}
+
+/* ── 요약 숫자 (홈 카드, 센서 동기화 요약) ──────────────────── */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--admin-gap);
+}
+.summary-card {
+  display: block;
+  padding: var(--admin-gap);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  color: inherit;
+  text-decoration: none;
+}
+.summary-card-label {
+  color: var(--admin-muted);
+}
+.summary-card-value {
+  font-size: 1.8rem;
+  font-weight: 600;
+  margin: 4px 0;
+}
+.summary-card-detail {
+  color: var(--admin-muted);
+  font-size: 0.9rem;
+}
+.summary-card-highlight {
+  border-color: var(--admin-accent);
+}
+.stat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px var(--admin-gap);
+  margin: 0 0 var(--admin-gap);
+  padding: 0;
+}
+.stat-list > div {
+  display: flex;
+  gap: 6px;
+}
+.stat-list dt {
+  color: var(--admin-muted);
+}
+.stat-list dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ── 표 ─────────────────────────────────────────────────── */
+.table-wrap {
+  overflow-x: auto;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.admin-table th,
+.admin-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--admin-border);
+  text-align: left;
+  vertical-align: top;
+}
+.admin-table th {
+  color: var(--admin-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.admin-table .actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.admin-table tfoot td {
+  font-weight: 600;
+}
+.row-inactive td {
+  color: var(--admin-muted);
+}
+.plus {
+  color: var(--admin-success);
+}
+.minus {
+  color: var(--admin-danger);
+}
+
+/* ── 상태 배지 (Badge variant) ──────────────────────────── */
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.badge-fresh,
+.badge-on {
+  color: var(--admin-success);
+}
+.badge-stale {
+  color: var(--admin-warning);
+}
+.badge-no_data,
+.badge-off,
+.badge-test {
+  color: var(--admin-muted);
+}
+.badge-pending {
+  color: var(--admin-accent);
+}
+
+/* ── 버튼 ───────────────────────────────────────────────── */
+.btn {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--admin-accent);
+  border-color: var(--admin-accent);
+  color: var(--admin-accent-text);
+}
+.btn-danger {
+  background: var(--admin-danger);
+  border-color: var(--admin-danger);
+  color: var(--admin-accent-text);
+}
+.btn-block {
+  width: 100%;
+}
+.link-button {
+  color: var(--admin-accent);
+}
+
+/* ── 입력 ───────────────────────────────────────────────── */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.field-label {
+  font-weight: 600;
+}
+.field-hint {
+  color: var(--admin-muted);
+  font-size: 0.85rem;
+}
+.field-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.input {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+}
+textarea.input {
+  min-height: 80px;
+  resize: vertical;
+}
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px var(--admin-gap);
+  margin-bottom: var(--admin-gap);
+}
+.filter-bar .field {
+  margin-bottom: 0;
+}
+
+/* ── 안내 문구 (Notice) ─────────────────────────────────── */
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--admin-gap);
+  padding: 10px 12px;
+  margin-bottom: var(--admin-gap);
+  border: 1px solid currentColor;
+  border-radius: var(--admin-radius);
+}
+.notice-error {
+  color: var(--admin-danger);
+}
+.notice-success {
+  color: var(--admin-success);
+}
+
+/* ── 입력 창 (Dialog) ───────────────────────────────────── */
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: var(--admin-gap);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.dialog-title {
+  margin: 0 0 var(--admin-gap);
+  font-size: 1.2rem;
+}
+.dialog-summary {
+  margin: 0 0 var(--admin-gap);
+}
+.dialog-summary dt {
+  color: var(--admin-muted);
+}
+.dialog-summary dd {
+  margin: 0 0 8px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: var(--admin-gap);
+}
+
+/* ── 로그인 (M1) ────────────────────────────────────────── */
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--admin-gap);
+  box-sizing: border-box;
+}
+.login-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.login-card .page-title {
+  margin-bottom: var(--admin-gap);
+}

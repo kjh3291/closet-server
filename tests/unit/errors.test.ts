@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ApiError, DEFAULT_MESSAGE, ERROR_CODES, STATUS, errorResponse, handle } from "@/lib/errors";
 
@@ -73,5 +74,41 @@ describe("errors", () => {
     );
     const res = await h(new Request("http://x/v1/a"), { params: Promise.resolve({ id: "7" }) });
     expect(await res.json()).toEqual({ url: "http://x/v1/a", id: "7" });
+  });
+});
+
+describe("DB 함수와 같은 문구", () => {
+  // 마이그레이션의 jsonb_build_object('code', 'X', 'message', '...')를 전부 뽑아 서버 기본 문구와 비교한다
+  const dir = new URL("../../supabase/migrations/", import.meta.url);
+  const pairs = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .flatMap((f) =>
+      [...readFileSync(new URL(f, dir), "utf8").matchAll(/'code',\s*'([A-Z_]+)',\s*'message',\s*'([^']+)'/g)].map((m) => ({
+        file: f,
+        code: m[1]!,
+        message: m[2]!,
+      })),
+    );
+
+  // 상황마다 무엇이 틀렸는지 알려 주는 코드는 DB 문구가 여러 개라 기본 문구와 같을 수 없다
+  const PER_CASE: Record<string, string> = {
+    INVALID_FIELD: "어느 필드가 틀렸는지 문구마다 다르다",
+    NOT_FOUND: "무엇이 없는지(쿠폰 품목·요청) 문구마다 다르다",
+  };
+
+  it("마이그레이션에서 코드·문구 쌍을 찾는다(정규식이 깨지면 여기서 걸린다)", () => {
+    expect(pairs.length).toBeGreaterThanOrEqual(15);
+    expect(pairs.some((p) => p.code === "REQUEST_ID_CONFLICT")).toBe(true);
+  });
+
+  it("DB 함수가 돌려주는 코드는 모두 서버에 있는 코드다", () => {
+    for (const p of pairs) expect(Object.keys(DEFAULT_MESSAGE), `${p.file}: ${p.code}`).toContain(p.code);
+  });
+
+  it("상황별 코드를 빼면 DB 문구와 서버 기본 문구가 같다", () => {
+    for (const p of pairs) {
+      if (p.code in PER_CASE) continue;
+      expect(p.message, `${p.file}: ${p.code}`).toBe(DEFAULT_MESSAGE[p.code as keyof typeof DEFAULT_MESSAGE]);
+    }
   });
 });
