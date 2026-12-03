@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { db } from "@/lib/db";
 import { ApiError } from "@/lib/errors";
+import { pointSumsOf } from "@/lib/points";
 import type { BmiBand } from "@/lib/feel";
 import type { DataFrom, SensorWithLatest } from "./sensors";
 
@@ -28,32 +29,11 @@ export async function updateProfile(
 
 // ───────── A3 ─────────
 
-/** PostgREST는 한 번에 최대 1000행(기본값)만 주므로 나눠 읽는다 */
-const PAGE = 1000;
-
 export type LedgerSums = { balance: number; todayCollect: number };
 
-/** 포인트 잔액(전체 합)과 오늘(한국 날짜) 수집 적립 합 */
+/** 포인트 잔액(전체 합)과 오늘(한국 날짜) 수집 적립 합. DB 함수 fn_point_balances가 합친다 */
 export async function ledgerSums(userId: string, kstDay: string, supabase: SupabaseClient = db()): Promise<LedgerSums> {
-  let balance = 0;
-  let todayCollect = 0;
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from("point_ledger")
-      .select("id, amount, reason, kst_day")
-      .eq("user_id", userId)
-      .order("id")
-      .range(from, from + PAGE - 1);
-    if (error) fail("ledgerSums", error);
-    const rows = (data ?? []) as { amount: number; reason: string; kst_day: string }[];
-    for (const r of rows) {
-      const amount = Number(r.amount);
-      balance += amount;
-      if (r.reason === "COLLECT" && r.kst_day === kstDay) todayCollect += amount;
-    }
-    if (rows.length < PAGE) break;
-  }
-  return { balance, todayCollect };
+  return pointSumsOf(supabase, userId, kstDay);
 }
 
 /** 하루 수집 적립 한도. DB fn_points_config()가 유일한 기준이다 (코드에 300을 적지 않는다) */

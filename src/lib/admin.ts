@@ -41,13 +41,16 @@ export const supabaseVerifier: AdminVerifier = async (jwt) => {
 
 export type Admin = { email: string };
 
+/** 관리자 화면용 401 문구. 사용자 앱 문구("다시 시작해 주세요")와 달리 로그인 화면으로 보낸다 */
+export const ADMIN_UNAUTHORIZED_MESSAGE = "다시 로그인해 주세요";
+
 /** 관리자만 통과. 토큰 없음·잘못됨 401 UNAUTHORIZED, 관리자 역할 없음 403 FORBIDDEN. reviewed_by·updated_by에 쓸 이메일을 돌려준다 */
 export async function requireAdmin(req: Request, verify: AdminVerifier = supabaseVerifier): Promise<Admin> {
   const jwt = bearerToken(req);
-  if (jwt === null) throw new ApiError("UNAUTHORIZED");
+  if (jwt === null) throw new ApiError("UNAUTHORIZED", ADMIN_UNAUTHORIZED_MESSAGE);
 
   const claims = await verify(jwt);
-  if (claims === null) throw new ApiError("UNAUTHORIZED");
+  if (claims === null) throw new ApiError("UNAUTHORIZED", ADMIN_UNAUTHORIZED_MESSAGE);
 
   if (claims.app_metadata?.role !== "admin") throw new ApiError("FORBIDDEN");
   // 관리자 계정은 이메일 로그인 계정이다. 이메일이 없으면 기록할 이름이 없으므로 거절한다
