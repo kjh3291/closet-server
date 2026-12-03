@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requireAdmin, supabaseVerifier, type AdminVerifier, type VerifiedClaims } from "@/lib/admin";
+import { ADMIN_UNAUTHORIZED_MESSAGE, requireAdmin, supabaseVerifier, type AdminVerifier, type VerifiedClaims } from "@/lib/admin";
 import { ApiError } from "@/lib/errors";
 
 // 기본 확인기(supabaseVerifier)가 부르는 db().auth.getUser만 가짜로 바꾼다. 네트워크에 나가지 않는다
@@ -52,6 +52,16 @@ describe("requireAdmin", () => {
     const v = verifier({ email: "admin@example.com", app_metadata: { role: "admin" } });
     expect(await statusOf(requireAdmin(req(), v))).toBe(401);
     expect(await statusOf(requireAdmin(req("Bearer forged"), v))).toBe(401);
+  });
+
+  it("401 문구는 관리자용(다시 로그인), 사용자 앱 문구가 아니다", async () => {
+    const v = verifier({ email: "admin@example.com", app_metadata: { role: "admin" } });
+    for (const r of [req(), req("Bearer forged")]) {
+      const e = await requireAdmin(r, v).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(ApiError);
+      expect((e as ApiError).message).toBe(ADMIN_UNAUTHORIZED_MESSAGE);
+    }
+    expect(ADMIN_UNAUTHORIZED_MESSAGE).toBe("다시 로그인해 주세요");
   });
 });
 

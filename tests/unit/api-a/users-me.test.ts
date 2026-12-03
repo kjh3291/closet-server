@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/errors";
 import { hashToken } from "@/lib/auth";
 import { USER_ID, req, user } from "./helpers";
+import { rpcResult } from "../fake-point-balances";
 
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: vi.fn(), callFn: vi.fn() }));
@@ -118,26 +119,32 @@ describe("A3 GET /v1/me", () => {
 });
 
 describe("queries.ledgerSums (가짜 supabase)", () => {
-  it("전체 합계와 오늘 COLLECT만 더하고, 1000행 넘으면 나눠 읽는다", async () => {
+  it("DB 함수 fn_point_balances를 그 사용자·한국 날짜로 한 번 부르고 값을 숫자로 돌려준다", async () => {
     const { ledgerSums } = await vi.importActual<typeof import("@/lib/user/queries")>("@/lib/user/queries");
-    const rows = [
-      ...Array.from({ length: 1000 }, (_, i) => ({ id: i, amount: 1, reason: "FEEDBACK", kst_day: "2026-12-01" })),
-      { id: 1000, amount: 100, reason: "COLLECT", kst_day: "2026-12-03" },
-      { id: 1001, amount: 100, reason: "COLLECT", kst_day: "2026-12-02" },
-      { id: 1002, amount: -500, reason: "REDEEM", kst_day: "2026-12-03" },
-    ];
-    const ranges: [number, number][] = [];
-    const builder = {
-      select: () => builder,
-      eq: () => builder,
-      order: () => builder,
-      range: (a: number, b: number) => {
-        ranges.push([a, b]);
-        return Promise.resolve({ data: rows.slice(a, b + 1), error: null });
+    const calls: { name: string; args: unknown }[] = [];
+    const fake = {
+      rpc: (name: string, args: unknown) => {
+        calls.push({ name, args });
+        return rpcResult(() => ({ data: [{ user_id: USER_ID, balance: "700", today_collect: 100 }], error: null }));
       },
-    };
-    const fake = { from: () => builder } as unknown as NonNullable<Parameters<typeof ledgerSums>[2]>;
-    expect(await ledgerSums(USER_ID, "2026-12-03", fake)).toEqual({ balance: 1000 + 100 + 100 - 500, todayCollect: 100 });
-    expect(ranges).toEqual([[0, 999], [1000, 1999]]);
+    } as unknown as NonNullable<Parameters<typeof ledgerSums>[2]>;
+    expect(await ledgerSums(USER_ID, "2026-12-03", fake)).toEqual({ balance: 700, todayCollect: 100 });
+    expect(calls).toEqual([{ name: "fn_point_balances", args: { p_user_ids: [USER_ID], p_kst_day: "2026-12-03" } }]);
+  });
+
+  it("원장이 없으면(행 없음) 0", async () => {
+    const { ledgerSums } = await vi.importActual<typeof import("@/lib/user/queries")>("@/lib/user/queries");
+    const fake = { rpc: () => rpcResult(() => ({ data: [], error: null })) } as unknown as NonNullable<
+      Parameters<typeof ledgerSums>[2]
+    >;
+    expect(await ledgerSums(USER_ID, "2026-12-03", fake)).toEqual({ balance: 0, todayCollect: 0 });
+  });
+
+  it("DB 오류면 500", async () => {
+    const { ledgerSums } = await vi.importActual<typeof import("@/lib/user/queries")>("@/lib/user/queries");
+    const fake = { rpc: () => rpcResult(() => ({ data: null, error: { message: "boom" } })) } as unknown as NonNullable<
+      Parameters<typeof ledgerSums>[2]
+    >;
+    await expect(ledgerSums(USER_ID, "2026-12-03", fake)).rejects.toMatchObject({ status: 500 });
   });
 });

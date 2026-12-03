@@ -3,6 +3,7 @@
 //       eq·neq·in·gte·gt·lt·lte / order / range / limit / single / maybeSingle, rpc, auth.getUser
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fakePointBalances, rpcResult } from "../fake-point-balances";
 
 type Row = Record<string, unknown>;
 type Filter = (r: Row) => boolean;
@@ -214,7 +215,13 @@ export function createFakeDb(tables: Record<string, Row[]> = {}): FakeDb {
 
   fake.client = {
     from: (table: string) => new Builder(table),
-    rpc: async (name: string, args: Record<string, unknown>) => fake.rpc(name, args),
+    // fn_point_balances는 표에서 직접 계산하고, 나머지 함수는 시험마다 fake.rpc로 정한다
+    rpc: (name: string, args: Record<string, unknown>) =>
+      rpcResult(() =>
+        name === "fn_point_balances"
+          ? { data: fakePointBalances(fake.tables.point_ledger ?? [], args), error: null }
+          : fake.rpc(name, args),
+      ),
     auth: { getUser: async (jwt: string) => fake.getUser(jwt) },
   } as unknown as SupabaseClient;
   return fake;
