@@ -3,6 +3,8 @@
 // 이 파일은 TZ=UTC에서 돌아야 의미가 있다(vitest.config.mts). 한국 시간 PC에서는 오프셋 없는 시각도
 // 우연히 맞게 읽혀서, Vercel(UTC)에서만 9시간 어긋나는 결함이 보이지 않는다.
 
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAB_TIMEOUT_MS, fetchLabLatest, parseLabLatest, preprocess } from "@/sync";
 import { defaultSyncAdapter } from "@/lib/jobs/sync-adapter";
@@ -177,6 +179,32 @@ describe("fetchLabLatest", () => {
       throw new TypeError("fetch failed");
     };
     await expect(fetchLabLatest({ url: URL_, fetchFn })).rejects.toThrow("연구실 API 연결 실패");
+  });
+
+  it("주소 형식이 틀리면 주소를 빼고 알린다", async () => {
+    await expect(fetchLabLatest({ url: "lab.example/latest?key=SECRET" })).rejects.toThrow(
+      /^연구실 주소 형식이 올바르지 않습니다 \(LAB_API_BASE_URL\)$/,
+    );
+  });
+
+  it("연결 실패 문구에 주소를 넣지 않는다", async () => {
+    // fetch는 계정이 든 주소를 거절하면서 주소 전체를 오류 문구에 넣는다
+    await expect(fetchLabLatest({ url: "https://user:SECRET@lab.example/latest" })).rejects.toThrow(/^연구실 API 연결 실패$/);
+  });
+
+  it("본문을 받다가 시간이 넘으면 JSON 오류가 아니라 응답 없음으로 던진다", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write("["); // 본문을 끝내지 않는다
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      await expect(fetchLabLatest({ url, timeoutMs: 300 })).rejects.toThrow("연구실 API 응답이 없습니다 (0.3초)");
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 });
 
