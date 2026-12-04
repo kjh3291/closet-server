@@ -10,6 +10,7 @@ const OFFSET_C: ReadonlyMap<string, number> = new Map([
   ["S4", 6.4],
   ["S6", 8.8],
   ["S7", 6.2],
+  ["S10", 9.2],
   ["S15", 5.8],
   ["S20", 9.7],
   ["S21", 9.8],
