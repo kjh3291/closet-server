@@ -43,14 +43,16 @@ npm run dev                   # http://localhost:3000
 PR마다 GitHub Actions(`.github/workflows/ci.yml`)가 위 검사를 모두 돌린다.
 
 ## 배포 후 할 일: 정기 작업 켜기
-`supabase db push`로 마이그레이션을 적용하면 Supabase Cron에 작업 2개가 예약된다(`20261203000400_cron_jobs.sql`).
-C2 쿠폰 만료는 매일 한국 시간 00:05에 서버를 부르고, 나머지 하나는 실행 기록을 7일만 남기는 정리 작업이다.
+`supabase db push`로 마이그레이션을 적용하면 Supabase Cron에 작업 3개가 예약된다.
+- `closet-expire-coupons` (C2 쿠폰 만료): 매일 한국 시간 00:05 — `20261203000400_cron_jobs.sql`
+- `closet-cron-cleanup`: 실행 기록을 7일만 남기는 정리 작업 — 같은 파일
+- `closet-sync` (C1 연구실 동기화): 매분 — `20261205000000_cron_sync.sql`
 서버 주소와 비밀값은 **Vault**에서 읽으므로, Vercel 배포가 끝나면 Supabase 대시보드 SQL Editor에서 한 번만 넣는다.
 넣기 전에는 작업이 아무것도 부르지 않고 넘어간다.
 
-**C1 연구실 동기화(매분)는 아직 예약하지 않는다.** 지금 연구실 어댑터는 임시 구현이라 항상 실패한다.
-순서(closet-project#7 2번): 종혁님 `src/sync` 연결 PR 병합 → Vercel에 `LAB_API_BASE_URL`·`LAB_API_KEY` 입력
-→ C1을 한 번 직접 호출해 확인 → 통과하면 **별도 PR**로 마이그레이션 주석의 예약 SQL을 적용한다.
+**C1은 Vercel Production에 `LAB_API_BASE_URL`이 있어야 동작한다** (연구실 최신값 조회 주소 전체, `LAB_API_KEY`는 필요 없음).
+없으면 매분 실패로 기록된다(`sync_status.last_error`에 "LAB_API_BASE_URL 없음").
+C1 결과는 `net._http_response`보다 `public.sync_status`로 본다. pg_net이 응답을 받을 때 `Error in the HTTP2 framing layer`가 남아도 서버 작업은 끝났을 수 있다.
 
 ```sql
 -- 값은 자리표시. 실제 값은 이 파일·채팅에 적지 않는다
@@ -61,8 +63,10 @@ select vault.create_secret('<Vercel의 JOB_SECRET과 같은 값>', 'closet_job_s
 select private.call_closet_job('/internal/jobs/expire-coupons');   -- 요청 번호가 나오면 큐에 들어간 것
 -- 몇 초 뒤 status_code가 200이고 본문이 {"expired": n}이면 된다
 select status_code, content, error_msg, created from net._http_response order by created desc limit 3;
--- 예약 상태: closet-expire-coupons, closet-cron-cleanup 두 개
+-- 예약 상태: closet-cron-cleanup, closet-expire-coupons, closet-sync 세 개
 select jobname, schedule, active from cron.job order by jobname;
+-- C1: last_success_at이 매분 바뀌면 정상
+select last_success_at, last_failure_at, last_error, dropped from public.sync_status;
 ```
 값을 바꿀 때는 `vault.update_secret((select id from vault.secrets where name = 'closet_job_secret'), '<새 값>')`.
 
