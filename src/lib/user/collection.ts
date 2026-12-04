@@ -1,7 +1,14 @@
 // A6 같은 request_id 재전송 판단 (설계 3.6 2단계). 라우트 파일은 Next.js 규칙상 핸들러 외 export를 둘 수 없어 따로 둔다.
 
 import { round2 } from "@/lib/round";
+import { calibrate } from "@/sync/calibration";
 import type { StoredCollection } from "./queries";
+
+/** 수집 응답의 기온(DB에는 원본으로 저장됨)을 보정값으로 바꾼다. 기온이 없는 본문(오류 등)은 그대로 */
+export function withCalibratedTemperature(sensorId: string, body: unknown): unknown {
+  if (typeof body !== "object" || body === null || !("temperature_c" in body)) return body;
+  return { ...body, temperature_c: calibrate(sensorId, Number(body.temperature_c)) };
+}
 
 /** 저장된 수집과 이번 요청이 같은 내용인가 (값으로 비교. 형식이 틀린 값은 다르다고 본다) */
 export function sameContent(stored: StoredCollection, body: Record<string, unknown>): boolean {

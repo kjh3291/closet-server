@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { ApiError } from "@/lib/errors";
 import { pointSumsOf } from "@/lib/points";
 import type { BmiBand } from "@/recommend";
+import { calibrate } from "@/sync/calibration";
 import type { DataFrom, SensorWithLatest } from "./sensors";
 
 function fail(where: string, error: unknown): never {
@@ -75,7 +76,7 @@ function sensorOrder(a: { id: string }, b: { id: string }): number {
   return Number(a.id.slice(1)) - Number(b.id.slice(1)) || a.id.localeCompare(b.id);
 }
 
-/** 활성 센서 + 최신값(없으면 null). 사용 중지(active=false) 센서는 빼고 번호 순으로 */
+/** 활성 센서 + 최신값(없으면 null). 사용 중지(active=false) 센서는 빼고 번호 순으로. 기온은 센서별로 보정한 값 */
 export async function activeSensorsWithLatest(supabase: SupabaseClient = db()): Promise<SensorWithLatest[]> {
   const { data, error } = await supabase
     .from("sensors")
@@ -91,7 +92,10 @@ export async function activeSensorsWithLatest(supabase: SupabaseClient = db()): 
         name: s.name,
         lat: Number(s.lat),
         lng: Number(s.lng),
-        latest: l === null ? null : { temperature_c: Number(l.temperature_c), measured_at: l.measured_at, source: l.source },
+        latest:
+          l === null
+            ? null
+            : { temperature_c: calibrate(s.id, Number(l.temperature_c)), measured_at: l.measured_at, source: l.source },
       };
     })
     .sort(sensorOrder);
