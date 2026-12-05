@@ -12,10 +12,11 @@ import { requireUser } from "@/lib/auth";
 import { callFn } from "@/lib/db";
 import { ApiError, handle, json } from "@/lib/errors";
 import { round2 } from "@/lib/round";
-import { sameContent } from "@/lib/user/collection";
+import { sameContent, withCalibratedTemperature } from "@/lib/user/collection";
 import { findCollection, isActiveSensor } from "@/lib/user/queries";
 import { COLLECTION_RULES, collectionBody, parse } from "@/lib/validate";
 import { bandOf, feelTemp } from "@/recommend";
+import { calibrate } from "@/sync/calibration";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export const POST = handle(async (req: Request) => {
     if (rid.success) {
       const stored = await findCollection(user.id, rid.data);
       if (stored !== null) {
-        if (sameContent(stored, body)) return json(201, stored.response);
+        if (sameContent(stored, body)) return json(201, withCalibratedTemperature(stored.sensor_id, stored.response));
         throw new ApiError("REQUEST_ID_CONFLICT");
       }
     }
@@ -71,10 +72,10 @@ export const POST = handle(async (req: Request) => {
   // 8 신호 세기
   if (c.rssi < COLLECTION_RULES.minRssi) throw new ApiError("WEAK_SIGNAL");
 
-  // 체감 기온·구간: DB가 저장하는 값(소수 둘째 자리)으로 계산해 응답의 temperature_c와 맞춘다
+  // DB에는 원본(소수 둘째 자리)을 저장하고, 체감 기온·구간과 응답의 temperature_c는 보정한 기온으로 맞춘다
   const temperature = round2(c.temperature_c);
   const feel = feelTemp({
-    temperatureC: temperature,
+    temperatureC: calibrate(c.sensor_id, temperature),
     bmiBand: user.bmi_band,
     feedbackOffsetC: user.feedback_offset_c,
     requestOffsetC: user.request_offset_c,
@@ -91,5 +92,5 @@ export const POST = handle(async (req: Request) => {
     p_band: bandOf(feel.feelTempC),
     p_feel_temp_c: feel.feelTempC,
   });
-  return json(status, body);
+  return json(status, withCalibratedTemperature(c.sensor_id, body));
 });

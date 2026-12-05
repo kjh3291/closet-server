@@ -196,6 +196,26 @@ describe("A6 저장", () => {
     expect(args).toMatchObject({ p_temperature_c: 1.5, p_feel_temp_c: 0, p_band: "B3" });
   });
 
+  it("보정하는 센서: DB에는 원본을 넘기고, 체감·구간·응답 기온은 보정값으로", async () => {
+    vi.mocked(dbm.callFn).mockResolvedValue({ status: 201, body: { collection_id: "x", temperature_c: 14 } });
+    const res = await post(body({ sensor_id: "S15", temperature_c: 14 }));
+    expect(await res.json()).toEqual({ collection_id: "x", temperature_c: 8.2 });
+    // 14 - 5.8(S15) - 1 - 0.5 = 6.7
+    expect(vi.mocked(dbm.callFn).mock.calls[0]![1]).toMatchObject({ p_temperature_c: 14, p_feel_temp_c: 6.7, p_band: "B4" });
+  });
+
+  it("보정하는 센서의 재전송: 원본으로 같은 내용인지 보고, 처음 응답과 같은 보정값을 돌려준다", async () => {
+    vi.mocked(q.findCollection).mockResolvedValue({
+      ...STORED,
+      sensor_id: "S15",
+      temperature_c: 14,
+      response: { collection_id: "x", temperature_c: 14 },
+    });
+    const res = await post(body({ sensor_id: "S15", temperature_c: 14 }));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ collection_id: "x", temperature_c: 8.2 });
+  });
+
   it("DB가 돌려준 오류(잠금 안 재확인 404·409)도 그대로", async () => {
     const err = { error: { code: "UNKNOWN_SENSOR", message: "등록되지 않은 센서입니다" } };
     vi.mocked(dbm.callFn).mockResolvedValue({ status: 404, body: err });
