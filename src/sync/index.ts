@@ -134,6 +134,11 @@ export function parseLabLatest(body: unknown): { readings: LabReading[]; skipped
   return { readings: [...direct, ...others], skipped };
 }
 
+function isTimeout(err: unknown): boolean {
+  const name = (err as { name?: unknown } | null)?.name;
+  return name === "TimeoutError" || name === "AbortError";
+}
+
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
@@ -143,6 +148,8 @@ export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
  */
 export async function fetchLabLatest(opts: { url: string; fetchFn?: FetchLike; timeoutMs?: number }): Promise<LabReading[]> {
   const { url, fetchFn = fetch, timeoutMs = LAB_TIMEOUT_MS } = opts;
+  if (!URL.canParse(url)) throw new Error("연구실 주소 형식이 올바르지 않습니다 (LAB_API_BASE_URL)");
+  const noResponse = `연구실 API 응답이 없습니다 (${timeoutMs / 1000}초)`;
 
   let res: Response;
   try {
@@ -153,19 +160,17 @@ export async function fetchLabLatest(opts: { url: string; fetchFn?: FetchLike; t
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    const name = (err as { name?: unknown } | null)?.name;
-    if (name === "TimeoutError" || name === "AbortError") {
-      throw new Error(`연구실 API 응답이 없습니다 (${timeoutMs / 1000}초)`);
-    }
-    throw new Error(`연구실 API 연결 실패: ${err instanceof Error ? err.message : String(err)}`);
+    // fetch의 오류 문구에는 주소가 들어갈 수 있어 옮기지 않는다
+    throw new Error(isTimeout(err) ? noResponse : "연구실 API 연결 실패");
   }
   if (!res.ok) throw new Error(`연구실 API ${res.status}`);
 
   let body: unknown;
   try {
     body = await res.json();
-  } catch {
-    throw new Error("연구실 응답이 JSON이 아닙니다");
+  } catch (err) {
+    // 타임아웃은 본문을 받는 중에도 걸린다
+    throw new Error(isTimeout(err) ? noResponse : "연구실 응답이 JSON이 아닙니다");
   }
 
   const { readings, skipped } = parseLabLatest(body);
