@@ -18,6 +18,9 @@ const MAX_ERROR_CHARS = 300;
 /** DB check 제약(-30~50)과 같다. 벗어난 값이 섞이면 묶음 저장 전체가 실패하므로 미리 거른다 */
 const TEMP_MIN = -30;
 const TEMP_MAX = 50;
+/** DB eco2_ppm은 integer(int4)이고 0 이상이다. 아닌 값이 하나라도 있으면 묶음 저장 전체가 실패한다 */
+const INT4_MAX = 2_147_483_647;
+const isValidEco2 = (v: number | null) => v === null || (Number.isInteger(v) && v >= 0 && v <= INT4_MAX);
 
 export async function runSync(adapter: SyncAdapter, supabase: SupabaseClient, now: Date = new Date()): Promise<SyncResult> {
   try {
@@ -27,6 +30,7 @@ export async function runSync(adapter: SyncAdapter, supabase: SupabaseClient, no
 
     // 1) DB check 제약(기온 범위)과 시각 형식을 미리 본다. 하나라도 어긋나면 묶음 저장 전체가 실패하기 때문이다
     const valid: LabReading[] = [];
+    let badEco2 = 0;
     for (const r of readings) {
       if (!Number.isFinite(r.temperatureC) || r.temperatureC < TEMP_MIN || r.temperatureC > TEMP_MAX) {
         dropped.out_of_range += 1;
@@ -36,8 +40,15 @@ export async function runSync(adapter: SyncAdapter, supabase: SupabaseClient, no
         dropped.stale += 1;
         continue;
       }
+      // eCO2만 이상하면 기온은 쓸 수 있으므로 버리지 않고 eCO2를 비운다(연구실 값은 eCO2가 없을 수 있다)
+      if (!isValidEco2(r.eco2Ppm)) {
+        badEco2 += 1;
+        valid.push({ ...r, eco2Ppm: null });
+        continue;
+      }
       valid.push(r);
     }
+    if (badEco2 > 0) console.warn(`[C1] eCO2가 0 이상의 정수가 아닌 값 ${badEco2}건은 eCO2를 비우고 저장`);
 
     // 2) 저장. 등록되지 않았거나 꺼진 센서는 DB 함수가 건너뛰고 unknown으로 센다
     //    (openapi Dropped에 맞는 항목이 없어 응답에는 넣지 않고 로그로만 남긴다)
