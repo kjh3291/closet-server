@@ -15,6 +15,7 @@ vi.mock("@/lib/db", async (orig) => {
 import * as sensors from "@/app/v1/admin/sensors/route";
 import * as users from "@/app/v1/admin/users/route";
 import * as userPoints from "@/app/v1/admin/users/[id]/points/route";
+import * as userCoupons from "@/app/v1/admin/users/[id]/coupons/route";
 import * as rewards from "@/app/v1/admin/rewards/route";
 import * as rewardOne from "@/app/v1/admin/rewards/[id]/route";
 import * as rules from "@/app/v1/admin/request-rules/route";
@@ -295,5 +296,95 @@ describe("B10·B11 맞춤 요청 검토", () => {
     expect((await post("5", { decision: "MAYBE" })).status).toBe(400);
     expect((await post("abc", { decision: "APPROVE" })).status).toBe(400);
     expect(called).toBe(false);
+  });
+});
+
+describe("B12·B13 운영자 지급 (#47)", () => {
+  const grantPoints = (id: string, body: unknown, headers: Record<string, string> = ADMIN) =>
+    userPoints.POST(req(`/v1/admin/users/${id}/points`, { method: "POST", headers, body }), params({ id }));
+  const grantCoupon = (id: string, body: unknown, headers: Record<string, string> = ADMIN) =>
+    userCoupons.POST(req(`/v1/admin/users/${id}/coupons`, { method: "POST", headers, body }), params({ id }));
+
+  function recordRpc(result: { status: number; body: unknown }) {
+    const seen: unknown[] = [];
+    state.fake.rpc = (name, args) => {
+      seen.push([name, args]);
+      return { data: result, error: null };
+    };
+    return seen;
+  }
+
+  it("B12 DB 함수에 사용자·금액·앞뒤 공백 뺀 사유·관리자 이메일을 넘기고 201을 그대로", async () => {
+    const body = { grant_id: 1, user_id: U1, amount: 1000, balance: 1050 };
+    const seen = recordRpc({ status: 201, body });
+    const res = await grantPoints(U1, { amount: 1000, note: "  시연 보상  " });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual(body);
+    expect(seen).toEqual([
+      ["fn_admin_grant_points", { p_user_id: U1, p_amount: 1000, p_note: "시연 보상", p_admin: "admin@example.com" }],
+    ]);
+  });
+
+  it("B12 금액 0·10001·소수, 사유 없음·101자면 DB 함수를 부르지 않고 400", async () => {
+    const seen = recordRpc({ status: 201, body: {} });
+    for (const body of [
+      { amount: 0, note: "x" },
+      { amount: 10001, note: "x" },
+      { amount: 1.5, note: "x" },
+      { amount: 100 },
+      { amount: 100, note: "   " },
+      { amount: 100, note: "가".repeat(101) },
+    ]) {
+      const res = await grantPoints(U1, body);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("INVALID_FIELD");
+    }
+    expect((await grantPoints("x", { amount: 100, note: "x" })).status).toBe(400);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("B12 없는 사용자 404는 그대로", async () => {
+    const notFound = { error: { code: "NOT_FOUND", message: "없는 사용자입니다" } };
+    recordRpc({ status: 404, body: notFound });
+    const id = "44444444-4444-4444-8444-444444444444";
+    const res = await grantPoints(id, { amount: 100, note: "x" });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual(notFound);
+  });
+
+  it("B12·B13 관리자가 아니면 DB 함수를 부르지 않는다", async () => {
+    const seen = recordRpc({ status: 201, body: {} });
+    expect((await grantPoints(U1, { amount: 100, note: "x" }, {})).status).toBe(401);
+    expect((await grantCoupon(U1, { reward_id: 1, note: "x" }, { authorization: "Bearer usermeta-jwt" })).status).toBe(403);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("B13 DB 함수에 품목·사유·관리자 이메일을 넘기고 201을 그대로", async () => {
+    const body = { grant_id: 2, user_id: U1, coupon_id: CP1, code: "7KQ2M9XA", reward_name: "학생식당 아침밥", expires_at: "2026-12-13T14:59:59Z" };
+    const seen = recordRpc({ status: 201, body });
+    const res = await grantCoupon(U1, { reward_id: 1, note: "시연 쿠폰" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual(body);
+    expect(seen).toEqual([
+      ["fn_admin_grant_coupon", { p_user_id: U1, p_reward_id: 1, p_note: "시연 쿠폰", p_admin: "admin@example.com" }],
+    ]);
+  });
+
+  it("B13 재고 없음 409는 그대로, reward_id가 없거나 0이면 400", async () => {
+    const out = { error: { code: "OUT_OF_STOCK", message: "지금은 교환할 수 없는 품목이에요" } };
+    recordRpc({ status: 409, body: out });
+    const res = await grantCoupon(U1, { reward_id: 2, note: "x" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(out);
+    expect((await grantCoupon(U1, { note: "x" })).status).toBe(400);
+    expect((await grantCoupon(U1, { reward_id: 0, note: "x" })).status).toBe(400);
+  });
+
+  it("B3 내역에서 ADMIN은 '운영자 지급 · 사유'로 설명한다", async () => {
+    state.fake.tables.point_ledger!.push({ id: 5, user_id: U1, amount: 1000, reason: "ADMIN", ref_id: "7", created_at: "2026-12-01T04:00:00Z" });
+    state.fake.tables.admin_grants = [{ id: 7, user_id: U1, kind: "POINTS", amount: 1000, note: "시연 보상" }];
+    const body = await (await userPoints.GET(req(`/v1/admin/users/${U1}/points`, { headers: ADMIN }), params({ id: U1 }))).json();
+    expect(body.balance).toBe(1050);
+    expect(body.history[0]).toEqual({ id: 5, amount: 1000, reason: "ADMIN", description: "운영자 지급 · 시연 보상", ref_id: "7", created_at: "2026-12-01T04:00:00Z" });
   });
 });

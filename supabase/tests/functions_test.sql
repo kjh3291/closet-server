@@ -626,10 +626,11 @@ begin
   end loop;
   perform pg_temp.ok('grants_only_service_role', bad = '', bad);
   -- 함수 6개 + 설정 1개 + C1 저장 함수 1개(20261202000100_sync_readings.sql) + 잔액 집계 1개(20261203000100_point_balances.sql)
-  -- 말고 새 public 함수가 없다(init의 보조 함수 2개 포함 11개).
+  -- + 운영자 지급 2개(20261206000000_admin_grants.sql) 말고 새 public 함수가 없다(init의 보조 함수 2개 포함 13개).
+  -- 운영자 지급 함수의 동작·권한은 admin_grants_test.sql에서 본다.
   -- fn_save_lab_readings·fn_point_balances의 권한은 각자의 테스트 파일에서 본다. 정기 작업 함수는 private 스키마라 세지 않는다
   perform pg_temp.ok('function_count',
-    (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') = 11);
+    (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') = 13);
   -- 모든 fn_ 함수가 security invoker이고 search_path=''
   perform pg_temp.ok('functions_invoker_empty_search_path',
     (select bool_and(not p.prosecdef and p.proconfig @> array['search_path=""'])

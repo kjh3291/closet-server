@@ -1,9 +1,11 @@
 // B3 GET /v1/admin/users/{id}/points — 한 사용자의 포인트 잔액과 전체 내역(최신순) (FR-16)
+// B12 POST /v1/admin/users/{id}/points — 운영자 포인트 지급 {amount, note} (#47).
+//   지급과 기록은 DB 함수 fn_admin_grant_points가 한 트랜잭션으로 한다. 돌려준 {status, body}를 그대로 응답한다.
 
 import { requireAdmin } from "@/lib/admin";
-import { db } from "@/lib/db";
+import { callFn, db } from "@/lib/db";
 import { ApiError, handle, json } from "@/lib/errors";
-import { parse, userIdPath } from "@/lib/validate";
+import { grantPointsBody, parse, parseBody, userIdPath } from "@/lib/validate";
 import { checkError, fetchAll } from "@/lib/admin2/query";
 import { historyEntries, type LedgerRow } from "@/lib/point-history";
 
@@ -37,4 +39,12 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
     balance: history.reduce((sum, h) => sum + h.amount, 0),
     history,
   });
+});
+
+export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  const admin = await requireAdmin(req);
+  const { id } = parse(userIdPath, await ctx.params);
+  const { amount, note } = await parseBody(req, grantPointsBody);
+  const r = await callFn("fn_admin_grant_points", { p_user_id: id, p_amount: amount, p_note: note, p_admin: admin.email });
+  return json(r.status, r.body);
 });
