@@ -33,6 +33,8 @@ export type UsersResponse = { users: AdminUser[] };
 
 export type AdminUser = {
   user_id: string;
+  /** 학번(A16으로 사용자가 등록). 없으면 null */
+  student_id: string | null;
   collections: number;
   balance: number;
   is_test?: boolean;
@@ -42,6 +44,7 @@ export type AdminUser = {
 /** B3 GET /v1/admin/users/{id}/points */
 export type UserPointsResponse = {
   user_id: string;
+  student_id: string | null;
   balance: number;
   history: PointEntry[];
 };

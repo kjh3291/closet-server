@@ -32,9 +32,9 @@ const CP1 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 beforeEach(() => {
   state.fake = createFakeDb({
     users: [
-      { id: U1, is_test: false, created_at: "2026-11-01T00:00:00.123Z" },
-      { id: U2, is_test: false, created_at: "2026-11-02T00:00:00Z" },
-      { id: T1, is_test: true, created_at: "2026-11-03T00:00:00Z" },
+      { id: U1, student_id: "2021040030", is_test: false, created_at: "2026-11-01T00:00:00.123Z" },
+      { id: U2, student_id: null, is_test: false, created_at: "2026-11-02T00:00:00Z" },
+      { id: T1, student_id: null, is_test: true, created_at: "2026-11-03T00:00:00Z" },
     ],
     sensors: [
       { id: "S10", name: "도서관", active: true },
@@ -121,8 +121,8 @@ describe("B2 사용자 목록", () => {
     const res = await users.GET(req("/v1/admin/users", { headers: ADMIN }));
     const body = await res.json();
     expect(body.users).toEqual([
-      { user_id: U1, collections: 1, balance: 50, is_test: false, created_at: "2026-11-01T00:00:00Z" },
-      { user_id: U2, collections: 0, balance: 0, is_test: false, created_at: "2026-11-02T00:00:00Z" },
+      { user_id: U1, student_id: "2021040030", collections: 1, balance: 50, is_test: false, created_at: "2026-11-01T00:00:00Z" },
+      { user_id: U2, student_id: null, collections: 0, balance: 0, is_test: false, created_at: "2026-11-02T00:00:00Z" },
     ]);
   });
 
@@ -145,12 +145,19 @@ describe("B3 사용자 포인트 내역", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.user_id).toBe(U1);
+    expect(body.student_id).toBe("2021040030");
     expect(body.balance).toBe(50);
     expect(body.history).toEqual([
       { id: 3, amount: -100, reason: "REDEEM", description: "학생식당 아침밥 교환", ref_id: CP1, created_at: "2026-12-01T03:00:00Z" },
       { id: 2, amount: 50, reason: "FEEDBACK", description: "체감 피드백", ref_id: "fb-1", created_at: "2026-12-01T02:00:00Z" },
       { id: 1, amount: 100, reason: "COLLECT", description: "사회과학대 입구 센서 수집", ref_id: C1, created_at: "2026-12-01T01:00:00Z" },
     ]);
+  });
+
+  it("학번이 없으면 student_id null", async () => {
+    const res = await userPoints.GET(req(`/v1/admin/users/${U2}/points`, { headers: ADMIN }), params({ id: U2 }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ user_id: U2, student_id: null, balance: 0, history: [] });
   });
 
   it("없는 사용자면 404 NOT_FOUND", async () => {

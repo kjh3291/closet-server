@@ -40,6 +40,7 @@ export default function UsersPage() {
             <thead>
               <tr>
                 <th>사용자</th>
+                <th>학번</th>
                 <th>가입</th>
                 <th className="num">누적 수집</th>
                 <th className="num">포인트 잔액</th>
@@ -54,6 +55,7 @@ export default function UsersPage() {
                       {shortId(u.user_id)}
                     </Link>
                   </td>
+                  <td>{u.student_id ?? "—"}</td>
                   <td>{formatDateTime(u.created_at)}</td>
                   <td className="num">{u.collections}</td>
                   <td className="num">{formatPoints(u.balance)}</td>

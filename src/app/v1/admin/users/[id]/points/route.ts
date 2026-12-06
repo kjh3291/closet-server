@@ -17,7 +17,7 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
   const { id } = parse(userIdPath, await ctx.params);
   const supabase = db();
 
-  const userRes = await supabase.from("users").select("id").eq("id", id).maybeSingle();
+  const userRes = await supabase.from("users").select("id, student_id").eq("id", id).maybeSingle<{ id: string; student_id: string | null }>();
   checkError(userRes, "B3 users");
   if (userRes.data === null) throw new ApiError("NOT_FOUND", "없는 사용자입니다");
 
@@ -36,6 +36,7 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
 
   return json(200, {
     user_id: id,
+    student_id: userRes.data.student_id,
     balance: history.reduce((sum, h) => sum + h.amount, 0),
     history,
   });

@@ -30,10 +30,11 @@ export type UserRow = {
   feedback_offset_c: number;
   request_offset_c: number;
   is_test: boolean;
+  student_id: string | null;
   created_at: string;
 };
 
-const USER_COLUMNS = "id, bmi_band, styles, feedback_offset_c, request_offset_c, is_test, created_at";
+const USER_COLUMNS = "id, bmi_band, styles, feedback_offset_c, request_offset_c, is_test, student_id, created_at";
 
 /** 토큰으로 사용자를 찾는다. 토큰이 없거나 맞는 사용자가 없으면 401 UNAUTHORIZED */
 export async function requireUser(req: Request, supabase: SupabaseClient = db()): Promise<UserRow> {

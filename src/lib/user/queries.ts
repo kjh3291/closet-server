@@ -28,6 +28,24 @@ export async function updateProfile(
   if (error) fail("updateProfile", error);
 }
 
+// ───────── A16 ─────────
+
+/**
+ * 학번 저장(null이면 해제). 다른 계정이 이미 쓰는 학번이면(unique 위반 23505) 409 STUDENT_ID_TAKEN.
+ * 같은 계정이 같은 값을 다시 보내면 자기 행만 바뀌므로 위반이 아니다.
+ */
+export async function updateStudentId(
+  userId: string,
+  studentId: string | null,
+  supabase: SupabaseClient = db(),
+): Promise<void> {
+  const { error } = await supabase.from("users").update({ student_id: studentId }).eq("id", userId);
+  if (error) {
+    if ((error as { code?: string }).code === "23505") throw new ApiError("STUDENT_ID_TAKEN");
+    fail("updateStudentId", error);
+  }
+}
+
 // ───────── A3 ─────────
 
 export type LedgerSums = { balance: number; todayCollect: number };

@@ -14,6 +14,7 @@ const q = await import("@/lib/user/queries");
 const A1 = await import("@/app/v1/users/route");
 const A2 = await import("@/app/v1/me/profile/route");
 const A3 = await import("@/app/v1/me/route");
+const A16 = await import("@/app/v1/me/student-id/route");
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -83,6 +84,7 @@ describe("A3 GET /v1/me", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
         user_id: USER_ID,
+        student_id: null,
         bmi_band: "THIN",
         styles: ["MINIMAL", "CASUAL"],
         bmi_offset_c: -1,
@@ -112,9 +114,120 @@ describe("A3 GET /v1/me", () => {
     expect(body.today_feedback_done).toBe(false);
   });
 
+  it("등록한 학번이 있으면 student_id로 돌려준다(user_id 다음)", async () => {
+    vi.mocked(auth.requireUser).mockResolvedValue(user({ student_id: "2021040030" }));
+    vi.mocked(q.ledgerSums).mockResolvedValue({ balance: 0, todayCollect: 0 });
+    vi.mocked(q.dailyCap).mockResolvedValue(300);
+    vi.mocked(q.feedbackDoneOn).mockResolvedValue(false);
+    const body = await (await A3.GET(req("/v1/me"))).json();
+    expect(body.student_id).toBe("2021040030");
+    expect(Object.keys(body).slice(0, 2)).toEqual(["user_id", "student_id"]);
+  });
+
   it("401", async () => {
     vi.mocked(auth.requireUser).mockRejectedValue(new ApiError("UNAUTHORIZED"));
     expect((await A3.GET(req("/v1/me"))).status).toBe(401);
+  });
+});
+
+describe("A16 PUT /v1/me/student-id", () => {
+  const put = (body: unknown) => A16.PUT(req("/v1/me/student-id", { method: "PUT", body }));
+
+  it("200 학번 저장 (앞뒤 공백은 뺀다)", async () => {
+    const res = await put({ student_id: " 2021040030 " });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ student_id: "2021040030" });
+    expect(q.updateStudentId).toHaveBeenCalledWith(USER_ID, "2021040030");
+  });
+
+  it("200 null이면 등록 해제", async () => {
+    const res = await put({ student_id: null });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ student_id: null });
+    expect(q.updateStudentId).toHaveBeenCalledWith(USER_ID, null);
+  });
+
+  it("같은 계정이 같은 값을 다시 보내도 200", async () => {
+    vi.mocked(auth.requireUser).mockResolvedValue(user({ student_id: "2021040030" }));
+    const res = await put({ student_id: "2021040030" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ student_id: "2021040030" });
+  });
+
+  it.each([
+    [{ student_id: "202104003" }], // 9자리
+    [{ student_id: "20210400301" }], // 11자리
+    [{ student_id: "2021O40030" }], // 글자
+    [{ student_id: "2021-04003" }],
+    [{ student_id: "" }],
+    [{ student_id: 2021040030 }], // 숫자 타입
+    [{}], // 필드 없음
+  ])("형식이 틀리면 400 INVALID_FIELD: %j", async (body) => {
+    const res = await put(body);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("INVALID_FIELD");
+    expect(q.updateStudentId).not.toHaveBeenCalled();
+  });
+
+  it("JSON이 아니면 400", async () => {
+    const res = await A16.PUT(req("/v1/me/student-id", { method: "PUT", raw: "{bad" }));
+    expect(res.status).toBe(400);
+  });
+
+  it("토큰이 틀리면 본문 검사보다 먼저 401", async () => {
+    vi.mocked(auth.requireUser).mockRejectedValue(new ApiError("UNAUTHORIZED"));
+    const res = await A16.PUT(req("/v1/me/student-id", { method: "PUT", raw: "{bad" }));
+    expect(res.status).toBe(401);
+    expect(q.updateStudentId).not.toHaveBeenCalled();
+  });
+
+  it("다른 계정이 이미 쓰는 학번이면 409 STUDENT_ID_TAKEN", async () => {
+    vi.mocked(q.updateStudentId).mockRejectedValue(new ApiError("STUDENT_ID_TAKEN"));
+    const res = await put({ student_id: "2021040030" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: { code: "STUDENT_ID_TAKEN", message: "이미 다른 계정에 등록된 학번이에요" },
+    });
+  });
+});
+
+describe("queries.updateStudentId (가짜 supabase)", () => {
+  async function run(error: unknown) {
+    const { updateStudentId } = await vi.importActual<typeof import("@/lib/user/queries")>("@/lib/user/queries");
+    const calls: unknown[] = [];
+    const fake = {
+      from: (table: string) => ({
+        update: (patch: unknown) => ({
+          eq: (col: string, v: unknown) => {
+            calls.push({ table, patch, col, v });
+            return Promise.resolve({ data: null, error });
+          },
+        }),
+      }),
+    } as unknown as NonNullable<Parameters<typeof updateStudentId>[2]>;
+    return { calls, result: updateStudentId(USER_ID, "2021040030", fake) };
+  }
+
+  it("자기 행의 student_id만 바꾼다", async () => {
+    const { calls, result } = await run(null);
+    await expect(result).resolves.toBeUndefined();
+    expect(calls).toEqual([{ table: "users", patch: { student_id: "2021040030" }, col: "id", v: USER_ID }]);
+  });
+
+  it("unique 위반(23505)이면 409 STUDENT_ID_TAKEN", async () => {
+    const { result } = await run({ code: "23505", message: "duplicate key value violates unique constraint \"users_student_id_key\"" });
+    await expect(result).rejects.toMatchObject({ status: 409, code: "STUDENT_ID_TAKEN" });
+  });
+
+  it("그 밖의 DB 오류는 500", async () => {
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      const { result } = await run({ code: "XX000", message: "boom" });
+      await expect(result).rejects.toMatchObject({ status: 500, code: "INTERNAL" });
+    } finally {
+      console.error = quiet;
+    }
   });
 });
 

@@ -20,6 +20,7 @@ export const GET = handle(async (req: Request) => {
   ]);
   return json(200, {
     user_id: user.id,
+    student_id: user.student_id, // 학번(A16). 등록 전에는 null
     bmi_band: user.bmi_band,
     styles: user.styles, // 시작 설정(A2) 전에는 [] (승인된 명세 보완)
     bmi_offset_c: bmiOffset(user.bmi_band),

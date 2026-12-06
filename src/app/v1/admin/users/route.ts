@@ -12,7 +12,7 @@ import { pointBalances } from "@/lib/points";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type UserRow = { id: string; is_test: boolean; created_at: string };
+type UserRow = { id: string; student_id: string | null; is_test: boolean; created_at: string };
 
 export const GET = handle(async (req: Request) => {
   await requireAdmin(req);
@@ -21,7 +21,7 @@ export const GET = handle(async (req: Request) => {
 
   const [users, collections, balances] = await Promise.all([
     fetchAll<UserRow>((from, to) => {
-      let q = supabase.from("users").select("id, is_test, created_at");
+      let q = supabase.from("users").select("id, student_id, is_test, created_at");
       if (!include_test) q = q.eq("is_test", false);
       return q.order("created_at").order("id").range(from, to);
     }, "B2 users"),
@@ -38,6 +38,7 @@ export const GET = handle(async (req: Request) => {
   return json(200, {
     users: users.map((u) => ({
       user_id: u.id,
+      student_id: u.student_id,
       collections: collectionCount.get(u.id) ?? 0,
       balance: balances.get(u.id)?.balance ?? 0,
       is_test: u.is_test,
