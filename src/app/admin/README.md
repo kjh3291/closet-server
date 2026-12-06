@@ -1,7 +1,7 @@
 # 관리자 웹 (M1~M7)
 
 주소: `/admin` (배포: https://closet-server.vercel.app/admin). 관리자 계정으로 로그인한다.
-설계: 통합 설계 문서 6.2, 요구사항 FR-14~18·20. API: `closet-project/api/openapi.yaml` B1~B11.
+설계: 통합 설계 문서 6.2, 요구사항 FR-14~18·20. API: `closet-project/api/openapi.yaml` B1~B13.
 
 ## 화면과 파일
 
@@ -10,7 +10,7 @@
 | 홈 (요약 카드) | `/admin` | `(main)/page.tsx` | B1·B2·B4·B7·B10 |
 | M1 로그인 | `/admin/login` | `login/page.tsx` | Supabase Auth |
 | M2 센서 상태 | `/admin/sensors` | `(main)/sensors/page.tsx` | B1 |
-| M3 사용자·포인트 | `/admin/users`, `/admin/users/{id}` | `(main)/users/…` | B2·B3 |
+| M3 사용자·포인트 | `/admin/users`, `/admin/users/{id}` (포인트·쿠폰 지급) | `(main)/users/…` | B2·B3·B12·B13 |
 | M4 쿠폰 품목 | `/admin/rewards` | `(main)/rewards/page.tsx` | B4·B5·B6 |
 | M5 통계 | `/admin/stats` | `(main)/stats/page.tsx` | B7 |
 | M6 판단 기준 | `/admin/rules` | `(main)/rules/page.tsx` | B8·B9 |

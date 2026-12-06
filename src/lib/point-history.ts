@@ -2,6 +2,7 @@
 //   COLLECT  "<센서 이름> 센서 수집"   (ref_id = collections.id → sensor_id → sensors.name)
 //   FEEDBACK "체감 피드백"
 //   REDEEM   "<품목 이름> 교환"        (ref_id = coupons.id → reward_id → rewards.name)
+//   ADMIN    "운영자 지급 · <사유>"     (ref_id = admin_grants.id → note) (#47)
 // 행마다 묻지 않고 종류별로 한꺼번에 찾는다(표마다 한 번, 긴 목록은 나눠서).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,7 +13,7 @@ import { toIsoUtc } from "@/lib/time";
 export type LedgerRow = {
   id: number | string;
   amount: number | string;
-  reason: "COLLECT" | "FEEDBACK" | "REDEEM";
+  reason: "COLLECT" | "FEEDBACK" | "REDEEM" | "ADMIN";
   ref_id: string | null;
   created_at: string;
 };
@@ -32,7 +33,10 @@ export const FALLBACK = {
   COLLECT: "센서 수집",
   FEEDBACK: "체감 피드백",
   REDEEM: "쿠폰 교환",
+  ADMIN: "운영자 지급",
 } as const;
+
+const GRANT_ID = /^[0-9]{1,18}$/;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -88,13 +92,21 @@ export async function describeLedger(supabase: SupabaseClient, rows: readonly Le
   const refsOf = (reason: LedgerRow["reason"]) =>
     rows.filter((r) => r.reason === reason && r.ref_id !== null && UUID.test(r.ref_id)).map((r) => r.ref_id!);
 
-  const [sensorByCollection, rewardByCoupon] = await Promise.all([
+  // ADMIN의 ref_id는 admin_grants.id(숫자)다
+  const grantRefs = rows.filter((r) => r.reason === "ADMIN" && r.ref_id !== null && GRANT_ID.test(r.ref_id)).map((r) => r.ref_id!);
+
+  const [sensorByCollection, rewardByCoupon, noteByGrant] = await Promise.all([
     twoStep(supabase, refsOf("COLLECT"), { table: "collections", key: "id", val: "sensor_id" }, { table: "sensors", key: "id", val: "name" }),
     twoStep(supabase, refsOf("REDEEM"), { table: "coupons", key: "id", val: "reward_id" }, { table: "rewards", key: "id", val: "name" }),
+    grantRefs.length === 0 ? Promise.resolve(new Map<string, unknown>()) : lookup(supabase, "admin_grants", "id", "note", grantRefs),
   ]);
 
   return rows.map((r) => {
     if (r.reason === "FEEDBACK") return FALLBACK.FEEDBACK;
+    if (r.reason === "ADMIN") {
+      const note = r.ref_id === null ? undefined : noteByGrant.get(r.ref_id);
+      return note === undefined ? FALLBACK.ADMIN : `${FALLBACK.ADMIN} · ${String(note)}`;
+    }
     const name = r.ref_id === null ? undefined : (r.reason === "COLLECT" ? sensorByCollection : rewardByCoupon).get(r.ref_id);
     if (r.reason === "COLLECT") return name === undefined ? FALLBACK.COLLECT : `${name} 센서 수집`;
     return name === undefined ? FALLBACK.REDEEM : `${name} 교환`;

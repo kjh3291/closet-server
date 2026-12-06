@@ -34,6 +34,7 @@ export const POINT_REASON_LABEL: Record<PointReason, string> = {
   COLLECT: "수집",
   FEEDBACK: "피드백",
   REDEEM: "쿠폰 교환",
+  ADMIN: "운영자 지급",
 };
 
 export const FEEDBACK_KINDS: FeedbackKind[] = ["COLD", "OK", "HOT"];

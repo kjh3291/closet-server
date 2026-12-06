@@ -18,14 +18,16 @@ export function db(): SupabaseClient {
   return client;
 }
 
-/** supabase/migrations/20261202000000_functions.sql 의 함수 6개 */
+/** DB 함수: 20261202000000_functions.sql 6개 + 20261206000000_admin_grants.sql 2개 */
 export type FnName =
   | "fn_create_user"
   | "fn_save_collection"
   | "fn_feedback"
   | "fn_redeem"
   | "fn_request"
-  | "fn_review_request";
+  | "fn_review_request"
+  | "fn_admin_grant_points"
+  | "fn_admin_grant_coupon";
 
 export type FnResult = { status: number; body: unknown };
 

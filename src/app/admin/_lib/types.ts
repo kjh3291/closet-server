@@ -1,11 +1,11 @@
-// 관리자 API(B1~B11) 응답 타입. 기준: closet-project api/openapi.yaml v0.3.1
+// 관리자 API(B1~B13) 응답 타입. 기준: closet-project api/openapi.yaml v0.3.1
 // 명세가 바뀌면 이 파일을 먼저 맞춘다.
 
 export type SensorFreshness = "FRESH" | "STALE" | "NO_DATA";
 export type DataFrom = "LAB" | "APP";
 export type RequestType = "COLD_SENSITIVE" | "HOT_SENSITIVE";
 export type RequestStatus = "AUTO_APPLIED" | "PENDING" | "APPROVED" | "REJECTED";
-export type PointReason = "COLLECT" | "FEEDBACK" | "REDEEM";
+export type PointReason = "COLLECT" | "FEEDBACK" | "REDEEM" | "ADMIN";
 export type FeedbackKind = "COLD" | "OK" | "HOT";
 
 /** B1 GET /v1/admin/sensors */
@@ -53,6 +53,19 @@ export type PointEntry = {
   description: string;
   ref_id?: string | null;
   created_at: string;
+};
+
+/** B12 POST /v1/admin/users/{id}/points 응답 */
+export type GrantPointsResponse = { grant_id: number; user_id: string; amount: number; balance: number };
+
+/** B13 POST /v1/admin/users/{id}/coupons 응답 */
+export type GrantCouponResponse = {
+  grant_id: number;
+  user_id: string;
+  coupon_id: string;
+  code: string;
+  reward_name: string;
+  expires_at: string;
 };
 
 /** B4·B5·B6 쿠폰 품목 */

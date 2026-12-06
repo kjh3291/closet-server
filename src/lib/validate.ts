@@ -140,8 +140,23 @@ export const adminUsersQuery = z.object({
   include_test: queryBool.default(false),
 });
 
-/** B3 /v1/admin/users/{id}/points */
+/** B3 /v1/admin/users/{id}/points, B12·B13 지급 */
 export const userIdPath = z.object({ id: z.uuid() });
+
+/** 지급 사유: 앞뒤 공백을 뺀 1~100자. 사용자 포인트 내역 설명에도 보인다 */
+const grantNote = text().trim().min(1).max(100);
+
+/** B12 POST /v1/admin/users/{id}/points — 1회 1~10,000P */
+export const grantPointsBody = z.object({
+  amount: int.min(1).max(10000),
+  note: grantNote,
+});
+
+/** B13 POST /v1/admin/users/{id}/coupons */
+export const grantCouponBody = z.object({
+  reward_id: int.min(1),
+  note: grantNote,
+});
 
 const rewardFields = {
   name: text().trim().min(1),
