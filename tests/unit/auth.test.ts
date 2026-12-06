@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { bearerToken, hashToken, issueToken } from "@/lib/auth";
+import { DUMMY_PIN_HASH, bearerToken, hashPin, hashToken, issueToken, verifyPin } from "@/lib/auth";
 import { requireJob, safeEqual } from "@/lib/job";
 import { ApiError } from "@/lib/errors";
 
@@ -54,5 +54,33 @@ describe("정기 작업 비밀값", () => {
         expect((e as ApiError).status).toBe(401);
       }
     }
+  });
+});
+
+describe("학번 로그인 PIN 해시", () => {
+  it("scrypt$<salt 16바이트>$<hash 32바이트> 형식, 같은 PIN도 매번 다르다", async () => {
+    const a = await hashPin("0420");
+    const b = await hashPin("0420");
+    expect(a).toMatch(/^scrypt\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/);
+    expect(a).not.toBe(b);
+    expect(a).not.toContain("0420");
+  });
+
+  it("맞는 PIN은 true, 틀린 PIN은 false", async () => {
+    const h = await hashPin("0420");
+    expect(await verifyPin("0420", h)).toBe(true);
+    expect(await verifyPin("0421", h)).toBe(false);
+    expect(await verifyPin("420", h)).toBe(false);
+  });
+
+  it("형식이 이상한 저장값은 예외 없이 false", async () => {
+    for (const bad of ["", "plain", "scrypt$a$b", "bcrypt$x$y", "scrypt$$", (await hashPin("1")) + "$x"]) {
+      expect(await verifyPin("1234", bad)).toBe(false);
+    }
+  });
+
+  it("가짜 해시(없는 학번용)는 형식이 맞아 scrypt를 실제로 돌리고, 흔한 PIN과 맞지 않는다", async () => {
+    expect(DUMMY_PIN_HASH).toMatch(/^scrypt\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/);
+    for (const pin of ["0000", "1234", "9999"]) expect(await verifyPin(pin, DUMMY_PIN_HASH)).toBe(false);
   });
 });

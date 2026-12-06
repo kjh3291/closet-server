@@ -20,6 +20,7 @@ export const ERROR_CODES = [
   "STUDENT_ID_TAKEN",
   "SENSOR_READ_FAIL",
   "WEAK_SIGNAL",
+  "LOGIN_LOCKED",
   "INTERNAL",
 ] as const;
 
@@ -44,6 +45,7 @@ export const STATUS: Record<ErrorCode, number> = {
   STUDENT_ID_TAKEN: 409,
   SENSOR_READ_FAIL: 422,
   WEAK_SIGNAL: 422,
+  LOGIN_LOCKED: 429,
   INTERNAL: 500,
 };
 
@@ -69,6 +71,7 @@ export const DEFAULT_MESSAGE: Record<ErrorCode, string> = {
   STUDENT_ID_TAKEN: "이미 다른 계정에 등록된 학번이에요",
   SENSOR_READ_FAIL: "센서 값을 읽지 못했어요. 다시 시도해 주세요",
   WEAK_SIGNAL: "센서에 더 가까이 가 주세요",
+  LOGIN_LOCKED: "PIN을 여러 번 틀려서 10분 동안 로그인할 수 없어요",
   INTERNAL: "잠시 후 다시 시도해 주세요",
 };
 

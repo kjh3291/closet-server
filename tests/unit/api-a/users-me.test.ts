@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/errors";
-import { hashToken } from "@/lib/auth";
+import { hashToken, verifyPin } from "@/lib/auth";
 import { USER_ID, req, user } from "./helpers";
 import { rpcResult } from "../fake-point-balances";
 
@@ -132,36 +132,51 @@ describe("A3 GET /v1/me", () => {
 
 describe("A16 PUT /v1/me/student-id", () => {
   const put = (body: unknown) => A16.PUT(req("/v1/me/student-id", { method: "PUT", body }));
+  const PIN_HASH = expect.stringMatching(/^scrypt\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/);
 
-  it("200 학번 저장 (앞뒤 공백은 뺀다)", async () => {
-    const res = await put({ student_id: " 2021040030 " });
+  it("200 학번·PIN 저장 (학번 앞뒤 공백은 뺀다, PIN은 해시로만 넘긴다, 응답에 PIN 없음)", async () => {
+    const res = await put({ student_id: " 2021040030 ", pin: "0420" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ student_id: "2021040030" });
-    expect(q.updateStudentId).toHaveBeenCalledWith(USER_ID, "2021040030");
+    expect(q.updateStudentId).toHaveBeenCalledWith(USER_ID, "2021040030", PIN_HASH);
+    const pinHash = vi.mocked(q.updateStudentId).mock.calls[0]![2]!;
+    expect(await verifyPin("0420", pinHash)).toBe(true);
+    expect(await verifyPin("0421", pinHash)).toBe(false);
   });
 
-  it("200 null이면 등록 해제", async () => {
-    const res = await put({ student_id: null });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ student_id: null });
-    expect(q.updateStudentId).toHaveBeenCalledWith(USER_ID, null);
+  it("200 null이면 학번·PIN 모두 해제 (pin을 같이 보내도 무시)", async () => {
+    for (const body of [{ student_id: null }, { student_id: null, pin: "1234" }]) {
+      vi.mocked(q.updateStudentId).mockClear();
+      const res = await put(body);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ student_id: null });
+      expect(q.updateStudentId).toHaveBeenCalledWith(USER_ID, null, null);
+    }
   });
 
-  it("같은 계정이 같은 값을 다시 보내도 200", async () => {
+  it("같은 계정이 같은 학번을 다시 보내도 200 (PIN 변경)", async () => {
     vi.mocked(auth.requireUser).mockResolvedValue(user({ student_id: "2021040030" }));
-    const res = await put({ student_id: "2021040030" });
+    const res = await put({ student_id: "2021040030", pin: "9999" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ student_id: "2021040030" });
   });
 
   it.each([
-    [{ student_id: "202104003" }], // 9자리
-    [{ student_id: "20210400301" }], // 11자리
-    [{ student_id: "2021O40030" }], // 글자
-    [{ student_id: "2021-04003" }],
-    [{ student_id: "" }],
-    [{ student_id: 2021040030 }], // 숫자 타입
-    [{}], // 필드 없음
+    [{ student_id: "2021040030" }], // 학번만 있고 pin 없음
+    [{ student_id: "2021040030", pin: null }],
+    [{ student_id: "2021040030", pin: "123" }], // 3자리
+    [{ student_id: "2021040030", pin: "12345" }], // 5자리
+    [{ student_id: "2021040030", pin: "12a4" }],
+    [{ student_id: "2021040030", pin: " 1234" }], // PIN은 공백을 빼지 않는다
+    [{ student_id: "2021040030", pin: 1234 }], // 숫자 타입
+    [{ student_id: "202104003", pin: "1234" }], // 9자리
+    [{ student_id: "20210400301", pin: "1234" }], // 11자리
+    [{ student_id: "2021O40030", pin: "1234" }], // 글자
+    [{ student_id: "2021-04003", pin: "1234" }],
+    [{ student_id: "", pin: "1234" }],
+    [{ student_id: 2021040030, pin: "1234" }], // 숫자 타입
+    [{ pin: "1234" }], // 학번 필드 없음
+    [{}],
   ])("형식이 틀리면 400 INVALID_FIELD: %j", async (body) => {
     const res = await put(body);
     expect(res.status).toBe(400);
@@ -183,7 +198,7 @@ describe("A16 PUT /v1/me/student-id", () => {
 
   it("다른 계정이 이미 쓰는 학번이면 409 STUDENT_ID_TAKEN", async () => {
     vi.mocked(q.updateStudentId).mockRejectedValue(new ApiError("STUDENT_ID_TAKEN"));
-    const res = await put({ student_id: "2021040030" });
+    const res = await put({ student_id: "2021040030", pin: "1234" });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({
       error: { code: "STUDENT_ID_TAKEN", message: "이미 다른 계정에 등록된 학번이에요" },
@@ -192,7 +207,7 @@ describe("A16 PUT /v1/me/student-id", () => {
 });
 
 describe("queries.updateStudentId (가짜 supabase)", () => {
-  async function run(error: unknown) {
+  async function run(error: unknown, studentId: string | null = "2021040030", pinHash: string | null = "scrypt$s$h") {
     const { updateStudentId } = await vi.importActual<typeof import("@/lib/user/queries")>("@/lib/user/queries");
     const calls: unknown[] = [];
     const fake = {
@@ -204,14 +219,29 @@ describe("queries.updateStudentId (가짜 supabase)", () => {
           },
         }),
       }),
-    } as unknown as NonNullable<Parameters<typeof updateStudentId>[2]>;
-    return { calls, result: updateStudentId(USER_ID, "2021040030", fake) };
+    } as unknown as NonNullable<Parameters<typeof updateStudentId>[3]>;
+    return { calls, result: updateStudentId(USER_ID, studentId, pinHash, fake) };
   }
 
-  it("자기 행의 student_id만 바꾼다", async () => {
+  it("자기 행의 학번·PIN 해시를 쓰고 실패 횟수·잠금을 초기화한다", async () => {
     const { calls, result } = await run(null);
     await expect(result).resolves.toBeUndefined();
-    expect(calls).toEqual([{ table: "users", patch: { student_id: "2021040030" }, col: "id", v: USER_ID }]);
+    expect(calls).toEqual([
+      {
+        table: "users",
+        patch: { student_id: "2021040030", student_pin_hash: "scrypt$s$h", pin_failed_count: 0, pin_locked_until: null },
+        col: "id",
+        v: USER_ID,
+      },
+    ]);
+  });
+
+  it("학번 null이면 PIN 해시도 null", async () => {
+    const { calls, result } = await run(null, null, "scrypt$s$h");
+    await result;
+    expect(calls).toEqual([
+      { table: "users", patch: { student_id: null, student_pin_hash: null, pin_failed_count: 0, pin_locked_until: null }, col: "id", v: USER_ID },
+    ]);
   });
 
   it("unique 위반(23505)이면 409 STUDENT_ID_TAKEN", async () => {
@@ -219,14 +249,14 @@ describe("queries.updateStudentId (가짜 supabase)", () => {
     await expect(result).rejects.toMatchObject({ status: 409, code: "STUDENT_ID_TAKEN" });
   });
 
-  it("그 밖의 DB 오류는 500", async () => {
-    const quiet = console.error;
-    console.error = () => {};
+  it("그 밖의 DB 오류는 500, 로그에는 code·message만 (details의 행 값·해시는 남기지 않는다)", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const { result } = await run({ code: "XX000", message: "boom" });
+      const { result } = await run({ code: "23514", message: "violates check", details: "Failing row contains (scrypt$s$h)" });
       await expect(result).rejects.toMatchObject({ status: 500, code: "INTERNAL" });
+      expect(JSON.stringify(spy.mock.calls)).not.toContain("scrypt$");
     } finally {
-      console.error = quiet;
+      spy.mockRestore();
     }
   });
 });

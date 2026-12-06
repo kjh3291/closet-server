@@ -28,43 +28,81 @@ export async function updateProfile(
   if (error) fail("updateProfile", error);
 }
 
-// ───────── A16 ─────────
+// ───────── A16·A17 학번·PIN ─────────
 
 /**
- * 학번 저장(null이면 해제). 다른 계정이 이미 쓰는 학번이면(unique 위반 23505) 409 STUDENT_ID_TAKEN.
- * 같은 계정이 같은 값을 다시 보내면 자기 행만 바뀌므로 위반이 아니다.
+ * users 행에 토큰 해시·PIN 해시를 쓰는 곳의 오류 로그. supabase 오류의 details에는
+ * "Failing row contains (…)"처럼 행 값(해시 포함)이 들어갈 수 있어 code와 message만 남긴다.
+ */
+function failQuiet(where: string, error: unknown): never {
+  const e = error as { code?: unknown; message?: unknown };
+  console.error(`[user/queries] ${where} 실패`, { code: e?.code, message: e?.message });
+  throw new ApiError("INTERNAL");
+}
+
+/**
+ * A16 학번·PIN 저장. 학번이 null이면 PIN 해시도 지운다. 어느 쪽이든 실패 횟수·잠금은 초기화한다.
+ * 다른 계정이 이미 쓰는 학번이면(unique 위반 23505) 409 STUDENT_ID_TAKEN.
+ * 같은 계정이 같은 값을 다시 보내면 자기 행만 바뀌므로 위반이 아니다(PIN만 바뀐다).
  */
 export async function updateStudentId(
   userId: string,
   studentId: string | null,
+  pinHash: string | null,
   supabase: SupabaseClient = db(),
 ): Promise<void> {
-  const { error } = await supabase.from("users").update({ student_id: studentId }).eq("id", userId);
+  const { error } = await supabase
+    .from("users")
+    .update({
+      student_id: studentId,
+      student_pin_hash: studentId === null ? null : pinHash,
+      pin_failed_count: 0,
+      pin_locked_until: null,
+    })
+    .eq("id", userId);
   if (error) {
     if ((error as { code?: string }).code === "23505") throw new ApiError("STUDENT_ID_TAKEN");
-    fail("updateStudentId", error);
+    failQuiet("updateStudentId", error);
   }
 }
 
-// ───────── A17 ─────────
+export type StudentLoginRow = { id: string; student_pin_hash: string; pin_locked_until: string | null };
+
+/** A17 학번으로 로그인 대상 찾기 (없으면 null). PIN 해시는 서버 안에서 비교에만 쓴다 */
+export async function findStudentLogin(studentId: string, supabase: SupabaseClient = db()): Promise<StudentLoginRow | null> {
+  const { data, error } = await supabase
+    .from("users")
+    .select("id, student_pin_hash, pin_locked_until")
+    .eq("student_id", studentId)
+    .maybeSingle<StudentLoginRow>();
+  if (error) failQuiet("findStudentLogin", error);
+  return data ?? null;
+}
+
+/** A17 PIN 실패 1회 기록. 5번째면 DB가 10분 잠그고 횟수를 0으로 되돌린다 (fn_pin_login_failed) */
+export async function recordPinFailure(userId: string, supabase: SupabaseClient = db()): Promise<void> {
+  const { error } = await supabase.rpc("fn_pin_login_failed", { p_user_id: userId });
+  if (error) failQuiet("recordPinFailure", error);
+}
 
 /**
- * 학번 로그인: 그 학번 사용자의 token_hash를 새 값으로 바꾸고 user_id를 돌려준다(문장 하나: update … returning id).
- * 예전 토큰은 이때부터 401이 된다. 학번이 등록된 사용자가 없으면 null.
- * 학번은 unique라 많아야 한 행이다. 토큰 원문은 이 함수에 오지 않고, 해시도 로그에 남기지 않는다.
+ * A17 로그인 성공: token_hash를 새 값으로 바꾸고 실패 횟수·잠금을 지운다(문장 하나: update … returning id).
+ * 예전 토큰은 이때부터 401이 된다. 그 사이 학번이 바뀌었으면(조건 불일치) null.
  */
-export async function rotateTokenByStudentId(
+export async function completeStudentLogin(
+  userId: string,
   studentId: string,
   tokenHash: string,
   supabase: SupabaseClient = db(),
 ): Promise<string | null> {
   const { data, error } = await supabase
     .from("users")
-    .update({ token_hash: tokenHash })
+    .update({ token_hash: tokenHash, pin_failed_count: 0, pin_locked_until: null })
+    .eq("id", userId)
     .eq("student_id", studentId)
     .select("id")
     .maybeSingle<{ id: string }>();
-  if (error) fail("rotateTokenByStudentId", error);
+  if (error) failQuiet("completeStudentLogin", error);
   return data?.id ?? null;
 }
 

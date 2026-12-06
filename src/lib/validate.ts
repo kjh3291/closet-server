@@ -79,14 +79,24 @@ export const STUDENT_ID_PATTERN = /^[0-9]{10}$/;
 /** 학번 문자열: 앞뒤 공백을 빼고 숫자 10자리 */
 const studentId = z.string().trim().regex(STUDENT_ID_PATTERN, { message: "학번은 숫자 10자리입니다" });
 
-/** A16 PUT /v1/me/student-id — 문자열이면 앞뒤 공백을 빼고 검사, null이면 등록 해제 (키 자체는 필수) */
-export const studentIdBody = z.object({
-  student_id: studentId.nullable(),
-});
+/** 학번 로그인 PIN: 숫자 정확히 4자리 문자열 (공백을 빼지 않는다) */
+const pin = z.string().regex(/^[0-9]{4}$/, { message: "PIN은 숫자 4자리입니다" });
 
-/** A17 POST /v1/auth/student-login — 학번만 받는다(null·빈 값은 400) */
+/**
+ * A16 PUT /v1/me/student-id — {student_id: 문자열, pin}이면 등록·변경, {student_id: null}이면 학번·PIN 모두 해제.
+ * 학번이 문자열인데 pin이 없으면 400. null일 때 pin은 보내도 무시한다.
+ */
+export const studentIdBody = z
+  .object({
+    student_id: studentId.nullable(),
+    pin: pin.optional(),
+  })
+  .refine((o) => o.student_id === null || o.pin !== undefined, { message: "pin이 없습니다", path: ["pin"] });
+
+/** A17 POST /v1/auth/student-login — 학번과 PIN 모두 필수 */
 export const studentLoginBody = z.object({
   student_id: studentId,
+  pin,
 });
 
 /** A4 GET /v1/recommendation?lat&lng — 둘 다 보내거나 둘 다 빼야 한다 (빼면 CAMPUS_MEDIAN) */
