@@ -135,10 +135,59 @@ describe("C1 동기화", () => {
     });
   });
 
-  it("저장할 값이 없으면 DB 함수를 부르지 않고 성공 기록만", async () => {
-    const r = await runSync(adapter([], ZERO), state.fake.client, NOW);
-    expect(r).toEqual({ ok: true, inserted: 0, dropped: ZERO });
+  it("실패: 연구실이 0건을 주면 DB 함수를 부르지 않고 실패로 기록", async () => {
+    await expect(runSync(adapter([], ZERO), state.fake.client, NOW)).rejects.toThrow("쓸 수 있는 연구실 값이 없습니다");
     expect(rpcCalls).toHaveLength(0);
+    expect(state.fake.tables.sync_status![0]).toMatchObject({
+      last_success_at: null,
+      last_failure_at: NOW.toISOString(),
+      last_error: "쓸 수 있는 연구실 값이 없습니다 (받은 0건: 오래됨 0, 중복 0, 0값 0, 범위 밖 0, 꺼진·미등록 센서 0)",
+    });
+  });
+
+  it("실패: 전처리에서 모두 걸러지면 사유별 건수를 남긴다", async () => {
+    const all: SyncAdapter = {
+      fetchLabLatest: async () => [
+        { sensorId: "S1", temperatureC: 5, eco2Ppm: null, measuredAt: "2026-12-01T01:00:00Z" },
+        { sensorId: "S2", temperatureC: 5, eco2Ppm: null, measuredAt: "2026-12-01T01:00:00Z" },
+        { sensorId: "S3", temperatureC: 0, eco2Ppm: 0, measuredAt: "2026-12-01T02:59:00Z" },
+      ],
+      preprocess: () => ({ readings: [], dropped: { ...ZERO, stale: 2, zero: 1 } }),
+    };
+    await expect(runSync(all, state.fake.client, NOW)).rejects.toThrow();
+    expect(rpcCalls).toHaveLength(0);
+    expect(state.fake.tables.sync_status![0]!.last_error).toBe(
+      "쓸 수 있는 연구실 값이 없습니다 (받은 3건: 오래됨 2, 중복 0, 0값 1, 범위 밖 0, 꺼진·미등록 센서 0)",
+    );
+  });
+
+  it("실패: 남은 값이 모두 꺼졌거나 등록되지 않은 센서 값이면 실패로 기록", async () => {
+    await expect(
+      runSync(
+        adapter(
+          [
+            { sensorId: "S8", temperatureC: 9, eco2Ppm: 1, measuredAt: "2026-12-01T02:58:00Z" }, // 꺼진 센서
+            { sensorId: "S99", temperatureC: 9, eco2Ppm: 1, measuredAt: "2026-12-01T02:58:00Z" }, // 모르는 센서
+          ],
+          ZERO,
+        ),
+        state.fake.client,
+        NOW,
+      ),
+    ).rejects.toThrow();
+    expect(state.fake.tables.sync_status![0]).toMatchObject({
+      last_success_at: null,
+      last_error: "쓸 수 있는 연구실 값이 없습니다 (받은 2건: 오래됨 0, 중복 0, 0값 0, 범위 밖 0, 꺼진·미등록 센서 2)",
+    });
+  });
+
+  it("이미 저장된 측정만 와서 새로 넣은 게 0건이어도 성공 (연구실 값은 정상)", async () => {
+    const r = await runSync(
+      adapter([{ sensorId: "S2", temperatureC: 2, eco2Ppm: null, measuredAt: "2026-12-01T02:00:00Z" }], ZERO),
+      state.fake.client,
+      NOW,
+    );
+    expect(r).toEqual({ ok: true, inserted: 0, dropped: ZERO });
     expect(state.fake.tables.sync_status![0]!.last_success_at).toBe(NOW.toISOString());
   });
 
@@ -177,9 +226,27 @@ describe("C1 동기화", () => {
   });
 
   it("범위 밖 기온은 저장하지 않고 out_of_range로 센다", async () => {
-    const r = await runSync(adapter([{ sensorId: "S3", temperatureC: 80, eco2Ppm: null, measuredAt: "2026-12-01T02:59:00Z" }], ZERO), state.fake.client, NOW);
-    expect(r).toEqual({ ok: true, inserted: 0, dropped: { ...ZERO, out_of_range: 1 } });
+    const r = await runSync(
+      adapter(
+        [
+          { sensorId: "S3", temperatureC: 80, eco2Ppm: null, measuredAt: "2026-12-01T02:59:00Z" },
+          { sensorId: "S1", temperatureC: 4, eco2Ppm: null, measuredAt: "2026-12-01T02:59:00Z" },
+        ],
+        ZERO,
+      ),
+      state.fake.client,
+      NOW,
+    );
+    expect(r).toEqual({ ok: true, inserted: 1, dropped: { ...ZERO, out_of_range: 1 } });
+    expect((rpcCalls[0]!.args.p_readings as RpcReading[]).map((x) => x.sensor_id)).toEqual(["S1"]);
+  });
+
+  it("실패: 범위 밖 기온만 오면 DB 함수를 부르지 않고 실패로 기록", async () => {
+    await expect(
+      runSync(adapter([{ sensorId: "S3", temperatureC: 80, eco2Ppm: null, measuredAt: "2026-12-01T02:59:00Z" }], ZERO), state.fake.client, NOW),
+    ).rejects.toThrow();
     expect(rpcCalls).toHaveLength(0);
+    expect(String(state.fake.tables.sync_status![0]!.last_error)).toContain("범위 밖 1");
   });
 
   it("실패: 가져오기 오류면 last_failure_at·last_error를 남기고 던진다(성공 시각은 그대로)", async () => {

@@ -50,14 +50,15 @@ export async function runSync(adapter: SyncAdapter, supabase: SupabaseClient, no
     }
     if (badEco2 > 0) console.warn(`[C1] eCO2가 0 이상의 정수가 아닌 값 ${badEco2}건은 eCO2를 비우고 저장`);
 
+    if (valid.length === 0) throw noUsableValues(raw.length, dropped, 0);
+
     // 2) 저장. 등록되지 않았거나 꺼진 센서는 DB 함수가 건너뛰고 unknown으로 센다
     //    (openapi Dropped에 맞는 항목이 없어 응답에는 넣지 않고 로그로만 남긴다)
-    let inserted = 0;
-    if (valid.length > 0) {
-      const saved = await saveLabReadings(supabase, valid);
-      inserted = saved.inserted;
-      if (saved.unknown > 0) console.warn(`[C1] 등록되지 않았거나 꺼진 센서 값 ${saved.unknown}건을 건너뜀`);
-    }
+    const saved = await saveLabReadings(supabase, valid);
+    const inserted = saved.inserted;
+    if (saved.unknown > 0) console.warn(`[C1] 등록되지 않았거나 꺼진 센서 값 ${saved.unknown}건을 건너뜀`);
+    // 이미 저장된 측정이라 inserted가 0인 것은 정상이다. 남은 값이 모두 쓸 수 없는 센서 것일 때만 실패로 본다
+    if (saved.unknown === valid.length) throw noUsableValues(raw.length, dropped, saved.unknown);
 
     // 3) 성공 기록
     checkError(
@@ -72,6 +73,17 @@ export async function runSync(adapter: SyncAdapter, supabase: SupabaseClient, no
     await recordFailure(supabase, now, err);
     throw err;
   }
+}
+
+/**
+ * 쓸 수 있는 연구실 값이 하나도 없을 때의 오류. 성공으로 기록하면 지도·추천이 멈춰도 sync_status가 정상으로 보여
+ * 실패로 남긴다(last_success_at이 멈춰 5분 뒤 지도에 '갱신 지연'). 원인을 찾을 수 있게 사유별 건수를 넣는다.
+ */
+function noUsableValues(received: number, d: Dropped, unknown: number): Error {
+  return new Error(
+    `쓸 수 있는 연구실 값이 없습니다 (받은 ${received}건: 오래됨 ${d.stale}, 중복 ${d.duplicate}, 0값 ${d.zero}, ` +
+      `범위 밖 ${d.out_of_range}, 꺼진·미등록 센서 ${unknown})`,
+  );
 }
 
 /** DB 함수 fn_save_lab_readings 호출. 반환 모양이 다르면 INTERNAL */
