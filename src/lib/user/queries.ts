@@ -66,28 +66,31 @@ export async function updateStudentId(
   }
 }
 
-export type StudentLoginRow = { id: string; student_pin_hash: string; pin_locked_until: string | null };
+export type LoginAttempt =
+  | { status: "OK"; userId: string; pinHash: string }
+  | { status: "LOCKED" }
+  | { status: "NONE" };
 
-/** A17 학번으로 로그인 대상 찾기 (없으면 null). PIN 해시는 서버 안에서 비교에만 쓴다 */
-export async function findStudentLogin(studentId: string, supabase: SupabaseClient = db()): Promise<StudentLoginRow | null> {
-  const { data, error } = await supabase
-    .from("users")
-    .select("id, student_pin_hash, pin_locked_until")
-    .eq("student_id", studentId)
-    .maybeSingle<StudentLoginRow>();
-  if (error) failQuiet("findStudentLogin", error);
-  return data ?? null;
-}
-
-/** A17 PIN 실패 1회 기록. 5번째면 DB가 10분 잠그고 횟수를 0으로 되돌린다 (fn_pin_login_failed) */
-export async function recordPinFailure(userId: string, supabase: SupabaseClient = db()): Promise<void> {
-  const { error } = await supabase.rpc("fn_pin_login_failed", { p_user_id: userId });
-  if (error) failQuiet("recordPinFailure", error);
+/**
+ * A17 시도 1회 예약 (DB fn_pin_login_attempt). PIN을 비교하기 전에 DB가 횟수를 먼저 올리므로
+ * 동시 요청이 몇 개든 잠금 창(10분)마다 PIN 비교는 최대 5번이다. PIN 해시는 서버 안에서 비교에만 쓴다.
+ */
+export async function reserveLoginAttempt(studentId: string, supabase: SupabaseClient = db()): Promise<LoginAttempt> {
+  const { data, error } = await supabase.rpc("fn_pin_login_attempt", { p_student_id: studentId });
+  if (error) failQuiet("reserveLoginAttempt", error);
+  const r = (data ?? {}) as { status?: unknown; user_id?: unknown; pin_hash?: unknown };
+  if (r.status === "OK" && typeof r.user_id === "string" && typeof r.pin_hash === "string") {
+    return { status: "OK", userId: r.user_id, pinHash: r.pin_hash };
+  }
+  if (r.status === "LOCKED" || r.status === "NONE") return { status: r.status };
+  return failQuiet("reserveLoginAttempt", { message: "반환 모양이 다름" });
 }
 
 /**
- * A17 로그인 성공: token_hash를 새 값으로 바꾸고 실패 횟수·잠금을 지운다(문장 하나: update … returning id).
+ * A17 로그인 성공: token_hash를 새 값으로 바꾸고 횟수·잠금을 지운다(문장 하나: update … returning id).
  * 예전 토큰은 이때부터 401이 된다. 그 사이 학번이 바뀌었으면(조건 불일치) null.
+ * 잠금 조건은 걸지 않는다: 이 요청은 이미 예약된 5번 안의 시도이고, 5번째 예약이 잠금을 걸기 때문에
+ * 조건을 걸면 5번째에 맞는 PIN을 넣은 사용자도 429가 된다. 시도 수 상한은 예약 단계가 지킨다.
  */
 export async function completeStudentLogin(
   userId: string,

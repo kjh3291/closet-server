@@ -24,7 +24,7 @@ export function bearerToken(req: Request): string | null {
 }
 
 // ───────── 학번 로그인 PIN (A16·A17) ─────────
-// 숫자 4자리라 경우의 수가 1만 개뿐이다. 해시는 DB 유출 대비이고, 실제 방어는 5회 실패 잠금(fn_pin_login_failed)이다.
+// 숫자 4자리라 경우의 수가 1만 개뿐이다. 해시는 DB 유출 대비이고, 실제 방어는 10분에 5번 시도 예약(fn_pin_login_attempt)이다.
 // PIN 원문과 해시는 로그에 남기지 않는다.
 
 const PIN_KEYLEN = 32;

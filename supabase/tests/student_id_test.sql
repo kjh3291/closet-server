@@ -80,11 +80,14 @@ exception when others then
   perform pg_temp.ok('block_student_id_unique', false, sqlerrm);
 end $$;
 
--- ───────────────────────── PIN: 학번과 함께, 실패 5번이면 10분 잠금 ─────────────────────────
+-- ───────────────────────── PIN: 학번과 함께, 10분 동안 5번까지만 예약 ─────────────────────────
 do $$
 declare
   u uuid;
   rejected boolean;
+  res jsonb;
+  oks integer := 0;
+  locks integer := 0;
   i integer;
 begin
   insert into public.users (token_hash) values ('sid-test-pin') returning id into u;
@@ -108,20 +111,36 @@ begin
   perform pg_temp.ok('pin_counters_default',
     (select pin_failed_count = 0 and pin_locked_until is null from public.users where id = u));
 
-  for i in 1..4 loop
-    perform public.fn_pin_login_failed(u);
-  end loop;
-  perform pg_temp.ok('pin_fail_4_counts',
-    (select pin_failed_count = 4 and pin_locked_until is null from public.users where id = u));
+  -- 첫 예약: OK + user_id + pin_hash, 횟수 1
+  res := public.fn_pin_login_attempt('2099000002');
+  perform pg_temp.ok('attempt_ok_body',
+    res = jsonb_build_object('status', 'OK', 'user_id', u, 'pin_hash', 'scrypt$t$t'), res::text);
+  perform pg_temp.ok('attempt_counts_1', (select pin_failed_count from public.users where id = u) = 1);
 
-  perform public.fn_pin_login_failed(u);
-  perform pg_temp.ok('pin_fail_5th_locks_10min_and_resets',
+  -- 8번 더(합계 9번): 앞의 4번만 OK(5번째 예약이 잠금), 그 뒤 4번은 LOCKED
+  for i in 1..8 loop
+    res := public.fn_pin_login_attempt('2099000002');
+    if res->>'status' = 'OK' then oks := oks + 1; elsif res->>'status' = 'LOCKED' then locks := locks + 1; end if;
+  end loop;
+  perform pg_temp.ok('attempt_max_5_per_window', oks = 4 and locks = 4, format('oks=%s locks=%s', oks, locks));
+  perform pg_temp.ok('attempt_5th_locks_10min_and_resets',
     (select pin_failed_count = 0
             and pin_locked_until between now() + interval '9 minutes 59 seconds' and now() + interval '10 minutes 1 second'
      from public.users where id = u));
 
-  perform public.fn_pin_login_failed(gen_random_uuid());   -- 없는 사용자: 아무 일도 없다
-  perform pg_temp.ok('pin_fail_unknown_user_noop', true);
+  -- 맞는 PIN이면 서버가 횟수·잠금을 지운다(completeStudentLogin과 같은 update) → 다시 예약할 수 있다
+  update public.users set token_hash = 'sid-test-pin-new', pin_failed_count = 0, pin_locked_until = null
+  where id = u and student_id = '2099000002';
+  res := public.fn_pin_login_attempt('2099000002');
+  perform pg_temp.ok('attempt_ok_after_success_reset', res->>'status' = 'OK', res::text);
+
+  -- 잠금 시각이 지나면 다시 예약된다
+  update public.users set pin_failed_count = 0, pin_locked_until = now() - interval '1 second' where id = u;
+  res := public.fn_pin_login_attempt('2099000002');
+  perform pg_temp.ok('attempt_ok_after_lock_expired', res->>'status' = 'OK', res::text);
+
+  res := public.fn_pin_login_attempt('2099999999');
+  perform pg_temp.ok('attempt_unknown_none', res = '{"status": "NONE"}'::jsonb, res::text);
 
   begin
     update public.users set pin_failed_count = 5 where id = u;
@@ -133,13 +152,13 @@ exception when others then
   perform pg_temp.ok('block_student_pin', false, sqlerrm);
 end $$;
 
--- 권한: fn_pin_login_failed는 service_role만
+-- 권한: fn_pin_login_attempt는 service_role만
 do $$
 begin
   perform pg_temp.ok('pin_fn_only_service_role',
-    has_function_privilege('service_role', 'public.fn_pin_login_failed(uuid)', 'execute')
-    and not has_function_privilege('anon', 'public.fn_pin_login_failed(uuid)', 'execute')
-    and not has_function_privilege('authenticated', 'public.fn_pin_login_failed(uuid)', 'execute'));
+    has_function_privilege('service_role', 'public.fn_pin_login_attempt(text)', 'execute')
+    and not has_function_privilege('anon', 'public.fn_pin_login_attempt(text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.fn_pin_login_attempt(text)', 'execute'));
 exception when others then
   perform pg_temp.ok('block_pin_privileges', false, sqlerrm);
 end $$;

@@ -626,9 +626,9 @@ begin
   end loop;
   perform pg_temp.ok('grants_only_service_role', bad = '', bad);
   -- 함수 6개 + 설정 1개 + C1 저장 함수 1개(20261202000100_sync_readings.sql) + 잔액 집계 1개(20261203000100_point_balances.sql)
-  -- + 운영자 지급 2개(20261206000000_admin_grants.sql) + PIN 실패 기록 1개(20261206000200_student_pin.sql)
+  -- + 운영자 지급 2개(20261206000000_admin_grants.sql) + 학번 로그인 시도 예약 1개(20261206000200_student_pin.sql)
   -- 말고 새 public 함수가 없다(init의 보조 함수 2개 포함 14개).
-  -- 운영자 지급 함수의 동작·권한은 admin_grants_test.sql, fn_pin_login_failed는 student_id_test.sql에서 본다.
+  -- 운영자 지급 함수의 동작·권한은 admin_grants_test.sql, fn_pin_login_attempt는 student_id_test.sql에서 본다.
   -- fn_save_lab_readings·fn_point_balances의 권한은 각자의 테스트 파일에서 본다. 정기 작업 함수는 private 스키마라 세지 않는다
   perform pg_temp.ok('function_count',
     (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') = 14);
