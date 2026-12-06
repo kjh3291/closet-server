@@ -46,6 +46,28 @@ export async function updateStudentId(
   }
 }
 
+// ───────── A17 ─────────
+
+/**
+ * 학번 로그인: 그 학번 사용자의 token_hash를 새 값으로 바꾸고 user_id를 돌려준다(문장 하나: update … returning id).
+ * 예전 토큰은 이때부터 401이 된다. 학번이 등록된 사용자가 없으면 null.
+ * 학번은 unique라 많아야 한 행이다. 토큰 원문은 이 함수에 오지 않고, 해시도 로그에 남기지 않는다.
+ */
+export async function rotateTokenByStudentId(
+  studentId: string,
+  tokenHash: string,
+  supabase: SupabaseClient = db(),
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("users")
+    .update({ token_hash: tokenHash })
+    .eq("student_id", studentId)
+    .select("id")
+    .maybeSingle<{ id: string }>();
+  if (error) fail("rotateTokenByStudentId", error);
+  return data?.id ?? null;
+}
+
 // ───────── A3 ─────────
 
 export type LedgerSums = { balance: number; todayCollect: number };

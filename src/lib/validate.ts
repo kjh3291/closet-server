@@ -76,9 +76,17 @@ export const profileBody = z.object({
 /** 학번: 숫자 10자리 (DB users_student_id_check와 같다) */
 export const STUDENT_ID_PATTERN = /^[0-9]{10}$/;
 
+/** 학번 문자열: 앞뒤 공백을 빼고 숫자 10자리 */
+const studentId = z.string().trim().regex(STUDENT_ID_PATTERN, { message: "학번은 숫자 10자리입니다" });
+
 /** A16 PUT /v1/me/student-id — 문자열이면 앞뒤 공백을 빼고 검사, null이면 등록 해제 (키 자체는 필수) */
 export const studentIdBody = z.object({
-  student_id: z.string().trim().regex(STUDENT_ID_PATTERN, { message: "학번은 숫자 10자리입니다" }).nullable(),
+  student_id: studentId.nullable(),
+});
+
+/** A17 POST /v1/auth/student-login — 학번만 받는다(null·빈 값은 400) */
+export const studentLoginBody = z.object({
+  student_id: studentId,
 });
 
 /** A4 GET /v1/recommendation?lat&lng — 둘 다 보내거나 둘 다 빼야 한다 (빼면 CAMPUS_MEDIAN) */
