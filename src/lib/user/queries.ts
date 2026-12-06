@@ -28,6 +28,87 @@ export async function updateProfile(
   if (error) fail("updateProfile", error);
 }
 
+// ───────── A16·A17 학번·PIN ─────────
+
+/**
+ * users 행에 토큰 해시·PIN 해시를 쓰는 곳의 오류 로그. supabase 오류의 details에는
+ * "Failing row contains (…)"처럼 행 값(해시 포함)이 들어갈 수 있어 code와 message만 남긴다.
+ */
+function failQuiet(where: string, error: unknown): never {
+  const e = error as { code?: unknown; message?: unknown };
+  console.error(`[user/queries] ${where} 실패`, { code: e?.code, message: e?.message });
+  throw new ApiError("INTERNAL");
+}
+
+/**
+ * A16 학번·PIN 저장. 학번이 null이면 PIN 해시도 지운다. 어느 쪽이든 실패 횟수·잠금은 초기화한다.
+ * 다른 계정이 이미 쓰는 학번이면(unique 위반 23505) 409 STUDENT_ID_TAKEN.
+ * 같은 계정이 같은 값을 다시 보내면 자기 행만 바뀌므로 위반이 아니다(PIN만 바뀐다).
+ */
+export async function updateStudentId(
+  userId: string,
+  studentId: string | null,
+  pinHash: string | null,
+  supabase: SupabaseClient = db(),
+): Promise<void> {
+  const { error } = await supabase
+    .from("users")
+    .update({
+      student_id: studentId,
+      student_pin_hash: studentId === null ? null : pinHash,
+      pin_failed_count: 0,
+      pin_locked_until: null,
+    })
+    .eq("id", userId);
+  if (error) {
+    if ((error as { code?: string }).code === "23505") throw new ApiError("STUDENT_ID_TAKEN");
+    failQuiet("updateStudentId", error);
+  }
+}
+
+export type LoginAttempt =
+  | { status: "OK"; userId: string; pinHash: string }
+  | { status: "LOCKED" }
+  | { status: "NONE" };
+
+/**
+ * A17 시도 1회 예약 (DB fn_pin_login_attempt). PIN을 비교하기 전에 DB가 횟수를 먼저 올리므로
+ * 동시 요청이 몇 개든 잠금 창(10분)마다 PIN 비교는 최대 5번이다. PIN 해시는 서버 안에서 비교에만 쓴다.
+ */
+export async function reserveLoginAttempt(studentId: string, supabase: SupabaseClient = db()): Promise<LoginAttempt> {
+  const { data, error } = await supabase.rpc("fn_pin_login_attempt", { p_student_id: studentId });
+  if (error) failQuiet("reserveLoginAttempt", error);
+  const r = (data ?? {}) as { status?: unknown; user_id?: unknown; pin_hash?: unknown };
+  if (r.status === "OK" && typeof r.user_id === "string" && typeof r.pin_hash === "string") {
+    return { status: "OK", userId: r.user_id, pinHash: r.pin_hash };
+  }
+  if (r.status === "LOCKED" || r.status === "NONE") return { status: r.status };
+  return failQuiet("reserveLoginAttempt", { message: "반환 모양이 다름" });
+}
+
+/**
+ * A17 로그인 성공: token_hash를 새 값으로 바꾸고 횟수·잠금을 지운다(문장 하나: update … returning id).
+ * 예전 토큰은 이때부터 401이 된다. 그 사이 학번이 바뀌었으면(조건 불일치) null.
+ * 잠금 조건은 걸지 않는다: 이 요청은 이미 예약된 5번 안의 시도이고, 5번째 예약이 잠금을 걸기 때문에
+ * 조건을 걸면 5번째에 맞는 PIN을 넣은 사용자도 429가 된다. 시도 수 상한은 예약 단계가 지킨다.
+ */
+export async function completeStudentLogin(
+  userId: string,
+  studentId: string,
+  tokenHash: string,
+  supabase: SupabaseClient = db(),
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("users")
+    .update({ token_hash: tokenHash, pin_failed_count: 0, pin_locked_until: null })
+    .eq("id", userId)
+    .eq("student_id", studentId)
+    .select("id")
+    .maybeSingle<{ id: string }>();
+  if (error) failQuiet("completeStudentLogin", error);
+  return data?.id ?? null;
+}
+
 // ───────── A3 ─────────
 
 export type LedgerSums = { balance: number; todayCollect: number };

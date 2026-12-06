@@ -12,6 +12,7 @@ export function user(over: Partial<UserRow> = {}): UserRow {
     feedback_offset_c: -0.5,
     request_offset_c: 0,
     is_test: false,
+    student_id: null,
     created_at: "2026-12-01T00:00:00Z",
     ...over,
   };

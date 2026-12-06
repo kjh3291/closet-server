@@ -71,7 +71,7 @@ export default function UserPointsPage() {
     <>
       <PageHeader
         title={`사용자 ${id ? shortId(id) : ""} 포인트 내역`}
-        description={id}
+        description={data ? `학번 ${data.student_id ?? "—"} · ${id}` : id}
         actions={
           <>
             <button type="button" className="btn btn-primary" onClick={() => openGrant("points")} disabled={!data}>
