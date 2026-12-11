@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { ApiError } from "@/lib/errors";
 import { pointSumsOf } from "@/lib/points";
 import type { BmiBand } from "@/recommend";
+import type { Visit } from "@/recommend/personal";
 import { calibrate } from "@/sync/calibration";
 import type { DataFrom, SensorWithLatest } from "./sensors";
 
@@ -251,4 +252,52 @@ export async function isActiveSensor(sensorId: string, supabase: SupabaseClient 
     .maybeSingle();
   if (error) fail("isActiveSensor", error);
   return data !== null;
+}
+
+// ───────── 개인화 A3·A4·A18 (자주 가는 곳·수집 기록) ─────────
+// users.favorite_sensor_ids는 auth.ts USER_COLUMNS에 넣지 않고 여기서만 따로 읽는다.
+// 운영 DB에 칸이 아직 없어도 다른 API는 그대로 돈다(A3·A4는 실패를 잡아 원래 동작으로).
+
+/** 내가 고른 자주 가는 곳(저장된 순서 그대로). 행이 없으면 [] */
+export async function favoriteSensorIds(userId: string, supabase: SupabaseClient = db()): Promise<string[]> {
+  const { data, error } = await supabase.from("users").select("favorite_sensor_ids").eq("id", userId).maybeSingle();
+  if (error) fail("favoriteSensorIds", error);
+  const ids = (data as { favorite_sensor_ids?: unknown } | null)?.favorite_sensor_ids;
+  return Array.isArray(ids) ? ids.map(String) : [];
+}
+
+/** 최근 30일 서로 다른 (센서, 한국 날짜, 한국 시각 '시'). DB 함수 fn_personal_visits */
+export async function personalVisits(userId: string, supabase: SupabaseClient = db()): Promise<Visit[]> {
+  const { data, error } = await supabase.rpc("fn_personal_visits", { p_user: userId });
+  if (error) fail("personalVisits", error);
+  return ((data ?? []) as { sensor_id: unknown; kst_day: unknown; kst_hour: unknown }[]).map((r) => ({
+    sensor_id: String(r.sensor_id),
+    kst_day: String(r.kst_day),
+    kst_hour: Number(r.kst_hour),
+  }));
+}
+
+/** 활성 센서 id 전체 (A3 자주 가는 곳에서 비활성 센서를 빼는 데 쓴다) */
+export async function activeSensorIds(supabase: SupabaseClient = db()): Promise<Set<string>> {
+  const { data, error } = await supabase.from("sensors").select("id").eq("active", true);
+  if (error) fail("activeSensorIds", error);
+  return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
+/** 주어진 id 중 등록된 활성 센서 (A18 검사, in 조회 1번) */
+export async function activeSensorIdsAmong(ids: readonly string[], supabase: SupabaseClient = db()): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { data, error } = await supabase.from("sensors").select("id").in("id", [...ids]).eq("active", true);
+  if (error) fail("activeSensorIdsAmong", error);
+  return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
+/** A18 자주 가는 곳 저장(통째로 바꾼다). 빈 배열 = 해제 */
+export async function updateFavoriteSensors(
+  userId: string,
+  ids: readonly string[],
+  supabase: SupabaseClient = db(),
+): Promise<void> {
+  const { error } = await supabase.from("users").update({ favorite_sensor_ids: [...ids] }).eq("id", userId);
+  if (error) fail("updateFavoriteSensors", error);
 }
