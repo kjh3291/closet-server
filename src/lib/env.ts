@@ -32,3 +32,14 @@ export function env(): ServerEnv {
     LAB_API_KEY: read("LAB_API_KEY"),
   };
 }
+
+export type RecommendationModel = "nearest" | "personal";
+
+/**
+ * A4 기준 기온 방식 스위치 RECOMMENDATION_MODEL. 값이 없거나 이상하면 "nearest"(원래 방식),
+ * 정확히 "personal"일 때만 개인화 가중 모델. env()를 거치지 않는다 — env()는 필수 변수가 없으면 던져서
+ * 스위치 하나 때문에 A4가 깨지면 안 되기 때문이다.
+ */
+export function recommendationModel(): RecommendationModel {
+  return read("RECOMMENDATION_MODEL") === "personal" ? "personal" : "nearest";
+}
