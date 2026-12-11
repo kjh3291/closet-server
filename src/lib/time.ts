@@ -22,3 +22,8 @@ export function kstWeekStartUtc(now: Date = new Date()): string {
   const mondayKstMidnight = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - daysSinceMonday * DAY_MS;
   return toIsoUtc(mondayKstMidnight - KST_OFFSET_MS);
 }
+
+/** 그 순간의 한국 시각 '시' 0~23 (DB extract(hour from created_at at time zone 'Asia/Seoul')와 같다) */
+export function kstHour(now: Date = new Date()): number {
+  return new Date(now.getTime() + KST_OFFSET_MS).getUTCHours();
+}

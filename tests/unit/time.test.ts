@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kstDate, kstWeekStartUtc, toIsoUtc } from "@/lib/time";
+import { kstDate, kstHour, kstWeekStartUtc, toIsoUtc } from "@/lib/time";
 
 describe("kstDate", () => {
   it("UTC 14:59:59는 같은 날, 15:00은 다음 날(한국 자정)", () => {
@@ -37,5 +37,13 @@ describe("toIsoUtc", () => {
   });
   it("잘못된 시각은 예외", () => {
     expect(() => toIsoUtc("nope")).toThrow(RangeError);
+  });
+});
+
+describe("kstHour", () => {
+  it("UTC 14:59는 한국 23시, 15:00은 한국 0시", () => {
+    expect(kstHour(new Date("2026-12-01T14:59:59Z"))).toBe(23);
+    expect(kstHour(new Date("2026-12-01T15:00:00Z"))).toBe(0);
+    expect(kstHour(new Date("2026-12-11T00:40:00Z"))).toBe(9);
   });
 });
