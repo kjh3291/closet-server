@@ -342,11 +342,60 @@ describe("동률 → 센서 번호 순", () => {
   });
 });
 
+describe("동률은 정확히 비교한다 (부동소수 오차로 순서가 바뀌지 않는다)", () => {
+  it("09:40, S4 h=2 a=2와 S7 h=1 a=7: b는 둘 다 3.4 → 대표 S4, 50/50", () => {
+    // 부동소수로는 1 + 2 + 0.2×2 = 3.4, 1 + 1 + 0.2×7 = 3.4000000000000004라 S7이 앞섰다
+    expect(1 + 2 + ALL_DAYS_WEIGHT * 2).not.toBe(1 + 1 + ALL_DAYS_WEIGHT * 7);
+    const visits = [
+      visit("S4", daysAgo(1), 9),
+      visit("S4", daysAgo(2), 10),
+      visit("S7", daysAgo(1), 8),
+      ...[2, 3, 4, 5, 6, 7].map((n) => visit("S7", daysAgo(n), 20)),
+    ];
+    const r = pickPersonalSource({ favorites: ["S7", "S4"], visits, sensors: [sensor("S4", 10), sensor("S7", 12)], now: MORNING })!;
+    expect(r.source!.sensor_id).toBe("S4");
+    expect(r.source!.temperature_c).toBe(11);
+    expect(r.weighting.contributors.map((c) => [c.sensor_id, c.weight_pct, c.reason])).toEqual([
+      ["S4", 50, "SOMETIMES_NOW"],
+      ["S7", 50, "SOMETIMES_NOW"],
+    ]);
+  });
+
+  it("세 곳이 같은 무게(b 3.4)면 남은 1%는 번호가 가장 앞선 S4", () => {
+    const visits = [
+      visit("S4", daysAgo(1), 9),
+      visit("S4", daysAgo(2), 10),
+      visit("S7", daysAgo(1), 8),
+      ...[2, 3, 4, 5, 6, 7].map((n) => visit("S7", daysAgo(n), 20)),
+      visit("S12", daysAgo(1), 9),
+      visit("S12", daysAgo(2), 9),
+    ];
+    const r = pickPersonalSource({
+      favorites: ["S12", "S7", "S4"],
+      visits,
+      sensors: [sensor("S4", 10), sensor("S7", 10), sensor("S12", 10)],
+      now: MORNING,
+    })!;
+    expect(r.weighting.contributors.map((c) => [c.sensor_id, c.weight_pct])).toEqual([
+      ["S4", 34],
+      ["S7", 33],
+      ["S12", 33],
+    ]);
+  });
+});
+
 describe("largestRemainderPct", () => {
   it("합은 항상 100", () => {
     for (const ws of [[1], [1, 1, 1], [8.6, 2, 1], [1, 1, 1, 1, 1, 1, 1], [0.5, 37, 2.2, 1]]) {
       expect(largestRemainderPct(ws).reduce((a, b) => a + b, 0)).toBe(100);
     }
+  });
+  it("소수 무게도 1e-9 단위로 맞춰 동률이면 앞 순서", () => {
+    expect(largestRemainderPct([1 + 1 + 0.2 * 7, 1 + 2 + 0.2 * 2, 3.4])).toEqual([34, 33, 33]);
+    expect(largestRemainderPct([1 + 2 + 0.2 * 2, 1 + 1 + 0.2 * 7])).toEqual([50, 50]);
+  });
+  it("정수 무게는 그대로 정확히: 43:10:5 → 74/17/9", () => {
+    expect(largestRemainderPct([43, 10, 5])).toEqual([74, 17, 9]);
   });
 });
 

@@ -154,18 +154,37 @@ function reasonOf(h: number, a: number): ContributorReason {
   return "SELECTED";
 }
 
-/** 최대 나머지 방식: 내림한 뒤 남은 몫을 나머지가 큰 순(같으면 앞 순서)으로 1씩 준다. 합은 정확히 100 */
+/**
+ * 최대 나머지 방식: 내림한 뒤 남은 몫을 나머지가 큰 순(같으면 앞 순서)으로 1씩 준다. 합은 정확히 100.
+ * 비교는 정수로 한다(부동소수 오차로 동률이 깨지지 않게). 무게가 모두 정수면 그대로,
+ * 아니면 1e-9 단위로 반올림한 정수로 바꿔 계산한다. pickPersonalSource는 정수 무게(weightUnits)를 넘긴다.
+ */
 export function largestRemainderPct(weights: readonly number[]): number[] {
-  const total = weights.reduce((s, w) => s + w, 0);
-  if (weights.length === 0 || total <= 0) return weights.map(() => 0);
-  const raw = weights.map((w) => (w / total) * 100);
-  const pct = raw.map((r) => Math.floor(r + 1e-9));
+  const units = weights.every(Number.isSafeInteger) ? weights : weights.map((w) => Math.round(w * 1e9));
+  const total = units.reduce((s, w) => s + w, 0);
+  if (units.length === 0 || total <= 0) return units.map(() => 0);
+  const rem = units.map((w) => (w * 100) % total);
+  const pct = units.map((w, i) => (w * 100 - rem[i]!) / total);
   let left = 100 - pct.reduce((s, p) => s + p, 0);
-  const order = raw
-    .map((r, i) => ({ i, rem: r - pct[i]! }))
-    .sort((x, y) => y.rem - x.rem || x.i - y.i);
+  const order = rem.map((r, i) => ({ i, r })).sort((x, y) => y.r - x.r || x.i - y.i);
   for (let k = 0; left > 0; k = (k + 1) % order.length, left--) pct[order[k]!.i]! += 1;
   return pct;
+}
+
+/** b의 정수 단위: 5b = 5 + 5h + a (ALL_DAYS_WEIGHT 0.2 = 1/5) */
+const B_SCALE = Math.round(1 / ALL_DAYS_WEIGHT);
+/** q의 정수 단위: AGE_DIVISOR_MIN(120분)을 ms로. q × Q_SCALE = Q_SCALE − age(ms, 0~60분) */
+const Q_SCALE = AGE_DIVISOR_MIN * 60_000;
+
+/**
+ * 무게 b·q를 정수(5b × q × 7,200,000)로. 같은 무게는 정확히 같은 수가 되어 동률이 센서 번호 순으로 간다.
+ * 예: b(h=2,a=2) = b(h=1,a=7) = 3.4 → 부동소수로는 3.4 vs 3.4000000000000004였다. 정수로는 둘 다 17.
+ * 크기: 5b ≤ 5 + 5·30 + 30 = 185, q 단위 ≤ 7,200,000 → 13억대라 안전한 정수 범위(2^53) 안이다.
+ */
+function weightUnits(h: number, a: number, ageMs: number): number {
+  const b5 = B_SCALE + B_SCALE * h + a;
+  const qUnits = Q_SCALE - Math.min(AGE_CAP_MIN * 60_000, Math.max(0, ageMs));
+  return b5 * qUnits;
 }
 
 /**
@@ -200,10 +219,10 @@ export function pickPersonalSource(args: {
     const s = byId.get(id)!;
     if (s.latest === null || freshnessOf(s.latest.measured_at, now) !== "FRESH") return [];
     const { h, a } = days.get(id) ?? { h: 0, a: 0 };
-    const b = 1 + h + ALL_DAYS_WEIGHT * a;
-    const ageMin = (now.getTime() - new Date(s.latest.measured_at).getTime()) / 60_000;
-    const q = 1 - Math.min(AGE_CAP_MIN, Math.max(0, ageMin)) / AGE_DIVISOR_MIN;
-    return [{ s, latest: s.latest, w: b * q, reason: reasonOf(h, a), ageMin: Math.max(0, ageMin) }];
+    // b = 1 + h + 0.2a, q = 1 − age/120 를 정수 단위로 (weightUnits). 비율만 쓰므로 단위는 결과에 영향이 없다
+    const ageMs = now.getTime() - new Date(s.latest.measured_at).getTime();
+    const ageMin = Math.max(0, ageMs) / 60_000;
+    return [{ s, latest: s.latest, w: weightUnits(h, a, ageMs), reason: reasonOf(h, a), ageMin }];
   });
 
   const base = { model: PERSONAL_MODEL, basis, selected_count: candidates.length } as const;
@@ -214,7 +233,7 @@ export function pickPersonalSource(args: {
     };
   }
 
-  // ④ 무게 큰 순(같으면 센서 번호 순 — candidates가 이미 번호 순이고 sort는 안정적이다)
+  // ④ 무게 큰 순(같으면 센서 번호 순 — candidates가 이미 번호 순이고 sort는 안정적이다. w는 정수라 동률이 정확하다)
   rows.sort((x, y) => y.w - x.w);
   const totalW = rows.reduce((sum, r) => sum + r.w, 0);
   const temperature = round2(rows.reduce((sum, r) => sum + r.w * r.latest.temperature_c, 0) / totalW);
