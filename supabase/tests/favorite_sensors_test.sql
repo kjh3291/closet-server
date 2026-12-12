@@ -111,27 +111,62 @@ begin
   values (other, gen_random_uuid(), 'S973', 10, 500, -60, now(), 0,
           ((today::timestamp + interval '9 hours') at time zone 'Asia/Seoul'), '{}');
 
+  -- 센서마다 한 줄: S971·S972 두 줄(S973은 기간 밖)
   select count(*) into function_rows from public.fn_personal_visits(u);
-  perform pg_temp.ok('visits_distinct_rows', function_rows = 4, format('rows=%s', function_rows));
+  perform pg_temp.ok('visits_one_row_per_sensor', function_rows = 2, format('rows=%s', function_rows));
 
   perform pg_temp.ok('visits_same_hour_once',
-    (select count(*) from public.fn_personal_visits(u) v where v.sensor_id = 'S971' and v.kst_day = today and v.kst_hour = 9) = 1);
-  perform pg_temp.ok('visits_other_hour_separate',
-    exists (select 1 from public.fn_personal_visits(u) v where v.sensor_id = 'S971' and v.kst_day = today and v.kst_hour = 10));
+    (select v.slots from public.fn_personal_visits(u) v where v.sensor_id = 'S971')
+      = array[to_char(today, 'YYYY-MM-DD') || ' 10', to_char(today, 'YYYY-MM-DD') || ' 09'],
+    (select array_to_string(v.slots, ',') from public.fn_personal_visits(u) v where v.sensor_id = 'S971'));
   perform pg_temp.ok('visits_kst_midnight',
-    exists (select 1 from public.fn_personal_visits(u) v where v.sensor_id = 'S972' and v.kst_day = today and v.kst_hour = 0));
+    (select (to_char(today, 'YYYY-MM-DD') || ' 00') = any (v.slots) from public.fn_personal_visits(u) v where v.sensor_id = 'S972'));
   perform pg_temp.ok('visits_today_minus_29_included',
-    exists (select 1 from public.fn_personal_visits(u) v where v.sensor_id = 'S972' and v.kst_day = today - 29 and v.kst_hour = 23));
+    (select (to_char(today - 29, 'YYYY-MM-DD') || ' 23') = any (v.slots) from public.fn_personal_visits(u) v where v.sensor_id = 'S972'));
   perform pg_temp.ok('visits_today_minus_30_excluded',
     not exists (select 1 from public.fn_personal_visits(u) v where v.sensor_id = 'S973'));
   perform pg_temp.ok('visits_other_user_only_own',
-    (select count(*) from public.fn_personal_visits(other)) = 1);
+    (select count(*) from public.fn_personal_visits(other)) = 1
+    and (select cardinality(v.slots) from public.fn_personal_visits(other) v) = 1);
   perform pg_temp.ok('visits_recent_first',
-    (select v.kst_day from public.fn_personal_visits(u) v limit 1) = today);
+    (select v.slots[1] from public.fn_personal_visits(u) v where v.sensor_id = 'S972') = to_char(today, 'YYYY-MM-DD') || ' 00');
+  perform pg_temp.ok('visits_slot_format',
+    (select bool_and(s ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}$') from public.fn_personal_visits(u) v, unnest(v.slots) s));
   perform pg_temp.ok('visits_unknown_user_empty',
     not exists (select 1 from public.fn_personal_visits(gen_random_uuid())));
 exception when others then
   perform pg_temp.ok('block_personal_visits', false, sqlerrm);
+end $$;
+
+-- 많이 수집한 사용자: 기록 1500칸(3곳 × 10시 × 30일 × 시마다 2번 = 1800건)이어도 줄은 센서 수(3)이고 30일이 모두 온다.
+-- 예전 모양(센서·날·시마다 한 줄)은 1500줄이라 PostgREST max-rows(1000)에 오래된 날이 잘렸다.
+do $$
+declare
+  u uuid;
+  today date := (now() at time zone 'Asia/Seoul')::date;
+  raw_rows integer;
+  function_rows integer;
+begin
+  insert into public.users (token_hash) values ('fav-test-visits-heavy') returning id into u;
+  insert into public.collections (user_id, request_id, sensor_id, temperature_c, eco2_ppm, rssi, measured_at, points_earned, created_at, response)
+  select u, gen_random_uuid(), s.id, 10, 500, -60, now(), 0,
+         (((today - d)::timestamp + make_interval(hours => h, mins => m)) at time zone 'Asia/Seoul'), '{}'
+  from (values ('S971'), ('S972'), ('S973')) s(id),
+       generate_series(0, 29) d, generate_series(8, 17) h, (values (5), (35)) t(m);
+
+  select count(*) into raw_rows from public.collections where user_id = u;
+  perform pg_temp.ok('heavy_raw_over_1000', raw_rows > 1000, format('collections=%s', raw_rows));
+
+  select count(*) into function_rows from public.fn_personal_visits(u);
+  perform pg_temp.ok('heavy_rows_le_sensors', function_rows = 3, format('rows=%s', function_rows));
+  perform pg_temp.ok('heavy_all_slots',
+    (select sum(cardinality(v.slots)) from public.fn_personal_visits(u) v) = 3 * 10 * 30);
+  perform pg_temp.ok('heavy_all_30_days',
+    (select bool_and((select count(distinct left(s, 10)) from unnest(v.slots) s) = 30) from public.fn_personal_visits(u) v));
+  perform pg_temp.ok('heavy_oldest_day_present',
+    (select bool_and((to_char(today - 29, 'YYYY-MM-DD') || ' 08') = any (v.slots)) from public.fn_personal_visits(u) v));
+exception when others then
+  perform pg_temp.ok('block_personal_visits_heavy', false, sqlerrm);
 end $$;
 
 -- 권한: fn_personal_visits는 service_role만

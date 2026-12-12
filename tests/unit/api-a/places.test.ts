@@ -125,16 +125,26 @@ describe("queries 개인화 조회 (가짜 supabase)", () => {
     expect(calls[0]).toEqual({ table: "users", cols: "favorite_sensor_ids", col: "id", v: USER_ID });
   });
 
-  it("personalVisits: fn_personal_visits(p_user)를 부르고 시를 숫자로", async () => {
+  it("personalVisits: fn_personal_visits(p_user)를 부르고 센서마다 한 줄의 slots를 (센서, 날, 시)로 푼다", async () => {
     const { personalVisits } = await actual();
     const calls: unknown[] = [];
     const fake = {
       rpc: (name: string, args: unknown) => {
         calls.push({ name, args });
-        return Promise.resolve({ data: [{ sensor_id: "S4", kst_day: "2026-12-10", kst_hour: "9" }], error: null });
+        return Promise.resolve({
+          data: [
+            { sensor_id: "S4", slots: ["2026-12-10 09", "2026-12-09 20"] },
+            { sensor_id: "S7", slots: ["2026-12-10 15"] },
+          ],
+          error: null,
+        });
       },
     } as unknown as NonNullable<Parameters<typeof personalVisits>[1]>;
-    expect(await personalVisits(USER_ID, fake)).toEqual([{ sensor_id: "S4", kst_day: "2026-12-10", kst_hour: 9 }]);
+    expect(await personalVisits(USER_ID, fake)).toEqual([
+      { sensor_id: "S4", kst_day: "2026-12-10", kst_hour: 9 },
+      { sensor_id: "S4", kst_day: "2026-12-09", kst_hour: 20 },
+      { sensor_id: "S7", kst_day: "2026-12-10", kst_hour: 15 },
+    ]);
     expect(calls).toEqual([{ name: "fn_personal_visits", args: { p_user: USER_ID } }]);
   });
 

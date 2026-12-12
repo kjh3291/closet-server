@@ -33,7 +33,7 @@ export const PERSONAL_MODEL = "personal-v1";
 
 // ───────── 타입 ─────────
 
-/** fn_personal_visits 한 줄: 서로 다른 (센서, 한국 날짜 YYYY-MM-DD, 한국 시각 '시' 0~23) */
+/** 수집 기록 한 칸: 서로 다른 (센서, 한국 날짜 YYYY-MM-DD, 한국 시각 '시' 0~23). fn_personal_visits의 slots를 풀어 만든다 */
 export type Visit = { sensor_id: string; kst_day: string; kst_hour: number };
 
 export type WeightingBasis = "FAVORITES" | "HISTORY";
@@ -83,6 +83,30 @@ export type PersonalPick = {
   source: Omit<PersonalSource, "weighting"> | null;
   weighting: Weighting;
 };
+
+// ───────── fn_personal_visits 결과 풀기 ─────────
+
+/** slots 한 칸 'YYYY-MM-DD HH' (한국 날짜·시) */
+const SLOT = /^(\d{4}-\d{2}-\d{2}) (\d{2})$/;
+
+/**
+ * fn_personal_visits 결과(센서마다 한 줄, slots = 'YYYY-MM-DD HH' 목록)를 Visit 목록으로 푼다.
+ * 모양이 다른 줄·칸(시 0~23 밖 포함)은 버린다. 같은 칸이 두 번 와도 계산은 '날' 수라 결과가 같다.
+ */
+export function visitsFromSlots(rows: readonly { sensor_id?: unknown; slots?: unknown }[]): Visit[] {
+  const out: Visit[] = [];
+  for (const r of rows) {
+    if (typeof r.sensor_id !== "string" || !Array.isArray(r.slots)) continue;
+    for (const slot of r.slots) {
+      const m = typeof slot === "string" ? SLOT.exec(slot) : null;
+      if (m === null) continue;
+      const hour = Number(m[2]);
+      if (hour > 23) continue;
+      out.push({ sensor_id: r.sensor_id, kst_day: m[1]!, kst_hour: hour });
+    }
+  }
+  return out;
+}
 
 // ───────── 계산 ─────────
 

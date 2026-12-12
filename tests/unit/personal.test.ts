@@ -13,6 +13,7 @@ import {
   largestRemainderPct,
   personalRecommendationSource,
   pickPersonalSource,
+  visitsFromSlots,
   type Visit,
 } from "@/recommend/personal";
 
@@ -391,5 +392,50 @@ describe("personalRecommendationSource (A4 personal 경로)", () => {
     const s = personalRecommendationSource({ favorites: ["S2"], visits: [] }, [sensor("S2", 5, 120)], null, MORNING);
     expect(s.type).toBe("NONE");
     expect(s.weighting?.fallback).toBe("FAVORITES_STALE");
+  });
+});
+
+describe("visitsFromSlots (fn_personal_visits 결과 풀기)", () => {
+  it("센서마다 한 줄의 'YYYY-MM-DD HH' 목록을 (센서, 날, 시)로 푼다", () => {
+    expect(
+      visitsFromSlots([
+        { sensor_id: "S4", slots: ["2026-12-11 09", "2026-12-10 00", "2026-11-12 23"] },
+        { sensor_id: "S7", slots: ["2026-12-11 15"] },
+      ]),
+    ).toEqual([
+      visit("S4", "2026-12-11", 9),
+      visit("S4", "2026-12-10", 0),
+      visit("S4", "2026-11-12", 23),
+      visit("S7", "2026-12-11", 15),
+    ]);
+  });
+
+  it("빈 목록·모양이 다른 줄과 칸은 버린다", () => {
+    expect(visitsFromSlots([])).toEqual([]);
+    expect(
+      visitsFromSlots([
+        { sensor_id: "S1", slots: [] },
+        { sensor_id: "S2", slots: null },
+        { sensor_id: 3, slots: ["2026-12-11 09"] },
+        { sensor_id: "S4", slots: ["2026-12-11 9", "2026-12-11", "2026-12-11 24", 9, null, "2026-12-11 09:00", "2026-12-11 08"] },
+      ]),
+    ).toEqual([visit("S4", "2026-12-11", 8)]);
+  });
+
+  it("1500칸(5곳 × 10시 × 30일)도 모두 풀고, 예시와 같은 계산 결과를 낸다", () => {
+    const rows = ["S1", "S2", "S3", "S4", "S5"].map((id) => ({
+      sensor_id: id,
+      slots: Array.from({ length: 30 }, (_, d) => Array.from({ length: 10 }, (_, h) => `${daysAgo(d)} ${String(8 + h).padStart(2, "0")}`)).flat(),
+    }));
+    expect(visitsFromSlots(rows)).toHaveLength(1500);
+
+    const slotsOf = (id: string) => EXAMPLE_VISITS.filter((v) => v.sensor_id === id).map((v) => `${v.kst_day} ${String(v.kst_hour).padStart(2, "0")}`);
+    const parsed = visitsFromSlots([
+      { sensor_id: "S4", slots: slotsOf("S4") },
+      { sensor_id: "S7", slots: slotsOf("S7") },
+    ]);
+    const fromSlots = pickPersonalSource({ favorites: FAVS, visits: parsed, sensors: exampleSensors(MORNING), now: MORNING });
+    expect(fromSlots).toEqual(pickPersonalSource({ favorites: FAVS, visits: EXAMPLE_VISITS, sensors: exampleSensors(MORNING), now: MORNING }));
+    expect(pcts(fromSlots)).toEqual({ S4: 74, S7: 17, S21: 9 });
   });
 });

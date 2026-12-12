@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { ApiError } from "@/lib/errors";
 import { pointSumsOf } from "@/lib/points";
 import type { BmiBand } from "@/recommend";
-import type { Visit } from "@/recommend/personal";
+import { visitsFromSlots, type Visit } from "@/recommend/personal";
 import { calibrate } from "@/sync/calibration";
 import type { DataFrom, SensorWithLatest } from "./sensors";
 
@@ -266,15 +266,11 @@ export async function favoriteSensorIds(userId: string, supabase: SupabaseClient
   return Array.isArray(ids) ? ids.map(String) : [];
 }
 
-/** 최근 30일 서로 다른 (센서, 한국 날짜, 한국 시각 '시'). DB 함수 fn_personal_visits */
+/** 최근 30일 서로 다른 (센서, 한국 날짜, 한국 시각 '시'). DB 함수 fn_personal_visits(센서마다 한 줄)를 풀어 돌려준다 */
 export async function personalVisits(userId: string, supabase: SupabaseClient = db()): Promise<Visit[]> {
   const { data, error } = await supabase.rpc("fn_personal_visits", { p_user: userId });
   if (error) fail("personalVisits", error);
-  return ((data ?? []) as { sensor_id: unknown; kst_day: unknown; kst_hour: unknown }[]).map((r) => ({
-    sensor_id: String(r.sensor_id),
-    kst_day: String(r.kst_day),
-    kst_hour: Number(r.kst_hour),
-  }));
+  return visitsFromSlots(Array.isArray(data) ? (data as { sensor_id?: unknown; slots?: unknown }[]) : []);
 }
 
 /** 활성 센서 id 전체 (A3 자주 가는 곳에서 비활성 센서를 빼는 데 쓴다) */
