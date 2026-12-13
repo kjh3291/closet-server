@@ -151,10 +151,17 @@ describe("A3 GET /v1/me", () => {
     expect(q.favoriteSensorIds).toHaveBeenCalledWith(USER_ID);
   });
 
+  it("정상: 고르지 않았으면 favorite_sensor_ids는 빈 배열로 있다 (필드 없음과 구별)", async () => {
+    mockSums();
+    const body = await (await A3.GET(req("/v1/me"))).json();
+    expect(body).toHaveProperty("favorite_sensor_ids");
+    expect(body.favorite_sensor_ids).toEqual([]);
+  });
+
   it.each([
     ["저장값", () => vi.mocked(q.favoriteSensorIds).mockRejectedValue(new ApiError("INTERNAL"))],
     ["활성 센서", () => vi.mocked(q.activeSensorIds).mockRejectedValue(new ApiError("INTERNAL"))],
-  ])("자주 가는 곳 읽기(%s)가 실패해도 200, favorite_sensor_ids []", async (_name, breakIt) => {
+  ])("자주 가는 곳 읽기(%s)가 실패해도 200, favorite_sensor_ids 필드는 뺀다 (앱: 기능 전 서버로 보고 3/3·A18 안 함)", async (_name, breakIt) => {
     mockSums();
     breakIt();
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -162,7 +169,8 @@ describe("A3 GET /v1/me", () => {
       const res = await A3.GET(req("/v1/me"));
       expect(res.status).toBe(200);
       const body = await res.json();
-      expect(body.favorite_sensor_ids).toEqual([]);
+      expect(body).not.toHaveProperty("favorite_sensor_ids");
+      expect(Object.keys(body).at(-1)).toBe("today_feedback_done");
       expect(body.daily_cap).toBe(300);
     } finally {
       spy.mockRestore();
