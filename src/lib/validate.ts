@@ -99,6 +99,17 @@ export const studentLoginBody = z.object({
   pin,
 });
 
+/** 센서 id 형식 (A18). 등록 여부·활성·시험 센서는 라우트가 404 UNKNOWN_SENSOR로 따로 본다 */
+export const SENSOR_ID_PATTERN = /^S[0-9]{1,4}$/;
+
+/** A18 PUT /v1/me/places — 자주 가는 곳 0~64개, 중복 없음. 빈 배열 = 해제. 배열 순서는 그대로 저장한다 */
+export const placesBody = z.object({
+  favorite_sensor_ids: z
+    .array(z.string().regex(SENSOR_ID_PATTERN, { message: "센서 id 형식이 아닙니다" }))
+    .max(64)
+    .refine((a) => new Set(a).size === a.length, { message: "favorite_sensor_ids에 같은 값이 두 번 있습니다" }),
+});
+
 /** A4 GET /v1/recommendation?lat&lng — 둘 다 보내거나 둘 다 빼야 한다 (빼면 CAMPUS_MEDIAN) */
 export const recommendationQuery = z
   .object({
